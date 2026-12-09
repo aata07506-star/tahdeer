@@ -592,8 +592,8 @@ async function signMedia(root) {
 const A = { tab: 'today', ym: null, data: null, worker: null, filter: 'all' };
 const isOwner = () => S.me?.role === 'owner';
 async function aStart() {
-  const { data } = await sb.from('staff').select('*').eq('id', S.session.user.id).maybeSingle();
-  if (!data) { await sb.auth.signOut(); S.session = null; return adminLogin('هذا الحساب غير مسجل في الإدارة'); }
+  const { data, error } = await sb.from('staff').select('*').eq('id', S.session.user.id).maybeSingle();
+  if (!data) { await sb.auth.signOut(); S.session = null; return adminLogin(error ? 'خطأ في قاعدة البيانات: ' + errMsg(error) : 'هذا الحساب غير مسجل في الإدارة'); }
   S.me = data; A.ym = rYM();
   await aLoad(); aRender();
   clearInterval(A.timer);
