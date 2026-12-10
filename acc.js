@@ -182,7 +182,7 @@ function vHome() {
   const upcoming = cons.filter(x => x.c.alerts && x.s.next).map(x => ({ c: x.c, n: x.s.next })).sort((a, b) => a.n.due.localeCompare(b.n.due));
   return shell('الحسابات', `
     <div class="sp" style="margin-bottom:12px">${monthPick()}<span class="mut sm">${live.length} قيد</span></div>
-    ${canW() ? `<div class="qa"><button class="main" onclick="expForm()"><i>＋</i>مصروف</button><button onclick="payForm()"><i>💳</i>سداد قسط</button><button onclick="stockForm()"><i>🗄</i>صرف من المخزون</button></div>` : ''}
+    ${canW() ? `<div class="qa"><button class="main" onclick="xlForm()"><i>📥</i>رفع ملف الإكسل</button><button onclick="payForm()"><i>💳</i>سداد قسط</button><button onclick="stockForm()"><i>🗄</i>صرف من المخزون</button></div>` : ''}
     <div class="k3"><div class="pr"><small>مصاريف ${ymLabel(AC.ym)} (شامل الضريبة)</small><b>${nf(tot)}</b></div><div><small>على القلابات والسيارات</small><b>${nf(onEq)}</b></div><div><small>إدارة وصيانة وعام</small><b>${nf(gen)}</b></div></div>
     <div class="card"><div class="sp"><h3>الأقساط</h3><button class="ghost sm" onclick="go('con')">التفاصيل</button></div>
       <div class="k3" style="margin:6px 0 4px"><div class="red"><small>متأخر الحين</small><b>${nf0(overdue)}</b></div><div><small>المتبقي كامل</small><b>${nf0(remain)}</b></div><div><small>القسط الجاي</small><b>${upcoming[0] ? nf0(upcoming[0].n.left) : '—'}</b></div></div>
@@ -208,7 +208,7 @@ function vExp() {
     rows += expRow(e);
   });
   return shell('المصاريف', `
-    <div class="sp" style="margin-bottom:10px">${monthPick()}${canW() ? '<button class="btn wr" onclick="expForm()">＋ مصروف</button>' : ''}</div>
+    <div class="sp" style="margin-bottom:10px">${monthPick()}${canW() ? '<button class="btn wr" onclick="xlForm()">📥 رفع الإكسل</button>' : ''}</div>
     <div class="chips" style="margin-bottom:10px">${Object.entries(F).map(([k, l]) => `<button class="${AC.ef === k ? 'on' : ''}" onclick="AC.ef='${k}';render()">${l}</button>`).join('')}</div>
     <input class="srch" placeholder="بحث: مورد، رقم فاتورة، قلاب، عامل…" value="${esc(AC.q)}" oninput="AC.q=this.value;clearTimeout(AC.qt);AC.qt=setTimeout(()=>{const p=this.selectionStart;render();const i=document.querySelector('.srch');i.focus();i.setSelectionRange(p,p)},350)">
     <div class="card"><div class="sp"><b>${list.length} قيد</b><b>${nf(tot)}</b></div>${rows || '<p class="empty2">ما فيه شيء</p>'}</div>
