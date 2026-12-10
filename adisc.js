@@ -241,8 +241,8 @@ const WT = {
   ur: { suspended: '⛔ آپ {a} سے {b} تک کام سے معطل ہیں۔ آپ حاضری نہیں لگا سکتے۔', letter: '📄 خط دیکھیں', susp: 'کام سے معطلی', ded: 'تنخواہ سے کٹوتی', days: 'دن' }
 };
 const wt = () => WT[S.lang] || WT.ar;
-const wLvl = l => S.lang === 'ur' ? WL_UR[l] : S.lang === 'en' ? WL_EN[l] : LVL_AR[l];
-const kindI = () => S.lang === 'ur' ? 1 : S.lang === 'en' ? 2 : 0;
+const wLvl = l => S.lang === 'ps' && window.WL_PS ? WL_PS[l] : S.lang === 'ur' ? WL_UR[l] : S.lang === 'en' ? WL_EN[l] : LVL_AR[l];
+const kindI = () => S.lang === 'ps' ? 3 : S.lang === 'ur' ? 1 : S.lang === 'en' ? 2 : 0;
 
 wInboxField = function () {
   const T = t(), X = wt(), ws = (W.warns || []).filter(isActiveW);

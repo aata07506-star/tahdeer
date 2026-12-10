@@ -3,7 +3,7 @@
 const W = { tab: 'home', att: [], stops: [], excuses: [], leaves: [], msgs: [], advs: [], docs: [], shifts: [], wins: [], eqs: [], proj: null, jobs: [], custody: [], warns: [], maint: [] };
 
 function langBar() {
-  return `<div class="lg">${[['ar', 'عربي'], ['en', 'EN'], ['ur', 'اردو']].map(([x, l]) => `<button data-lang="${x}" class="${S.lang === x ? 'on' : ''}" lang="${x}">${l}</button>`).join('')}</div>`;
+  return `<div class="lg">${[['ar', 'عربي'], ['en', 'EN'], ['ur', 'اردو'], ['ps', 'پښتو']].map(([x, l]) => `<button data-lang="${x}" class="${S.lang === x ? 'on' : ''}" lang="${x}">${l}</button>`).join('')}</div>`;
 }
 function bindLang(re) {
   app().querySelectorAll('[data-lang]').forEach(b => b.onclick = () => { S.lang = b.dataset.lang; localStorage.setItem('tz-lang', S.lang); re(); });
@@ -313,7 +313,7 @@ function wMonth(v, sh) {
   const p = payCalc(S.me, ym, { att: v.att, stops: v.stops, excuses: v.excuses, leaves: v.leaves, shifts: W.shifts, wins: W.wins, advs: [], items: [], warns: W.warns });
   const opts = [0, 1, 2].map(i => { const d = new Date(); d.setDate(1); d.setMonth(d.getMonth() - i); return rYM(d); });
   const rows = p.days.filter(d => d.ds <= rDate()).map(d => {
-    const wd = new Date(d.ds + 'T12:00:00Z').toLocaleDateString(lg === 'en' ? 'en-US' : lg === 'ur' ? 'ur' : 'ar-SA-u-nu-latn-ca-gregory', { weekday: 'short' });
+    const wd = lg === 'ps' ? ['اتوار', 'ګل', 'نهه', 'شورو', 'زیارت', 'جمعه', 'خالي'][new Date(d.ds + 'T12:00:00Z').getUTCDay()] : new Date(d.ds + 'T12:00:00Z').toLocaleDateString(lg === 'en' ? 'en-US' : lg === 'ur' ? 'ur' : 'ar-SA-u-nu-latn-ca-gregory', { weekday: 'short' });
     const icon = d.kind === 'na' || d.kind === 'pre' ? '·' : d.kind === 'today' ? '…' : d.icon;
     return `<div class="drow ${d.fri ? 'fri' : ''}"><span class="ic">${icon}</span><span class="dn">${+d.ds.slice(8)}</span><span class="mut">${wd}</span>
       <span>${d.a?.in_at ? fT(d.a.in_at, lg) + ' – ' + (d.a.out_at ? fT(d.a.out_at, lg) : '…') : ''}</span>

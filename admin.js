@@ -292,7 +292,7 @@ function aManage(code) {
       <label>رقم الهوية/الإقامة<input name="iqama_no" value="${v('iqama_no')}" dir="ltr" inputmode="numeric" ${ro}></label><label>الجوال<input name="phone" value="${v('phone')}" dir="ltr" ${ro}></label>
       <label>الجنسية<input name="nationality" value="${v('nationality')}" ${ro}></label><label>المهنة<input name="profession" value="${v('profession')}" ${ro}></label>
       <label>انتهاء الإقامة<input name="iqama_exp" type="date" value="${v('iqama_exp')}" ${ro}></label><label>انتهاء الرخصة<input name="license_exp" type="date" value="${v('license_exp')}" ${ro}></label>
-      <label>لغة التطبيق<select name="lang" ${ro}>${[['ar', 'عربي'], ['en', 'English'], ['ur', 'اردو']].map(([k, l]) => `<option value="${k}" ${c.lang === k ? 'selected' : ''}>${l}</option>`).join('')}</select></label>
+      <label>لغة التطبيق<select name="lang" ${ro}>${[['ar', 'عربي'], ['en', 'English'], ['ur', 'اردو'], ['ps', 'پښتو']].map(([k, l]) => `<option value="${k}" ${c.lang === k ? 'selected' : ''}>${l}</option>`).join('')}</select></label>
       <label>الكفالة<select name="sponsored" ${ro}><option value="true" ${c.sponsored ? 'selected' : ''}>على الكفالة</option><option value="false" ${!c.sponsored ? 'selected' : ''}>خارج الكفالة</option></select></label>
       ${canMoney() ? `<label>الراتب الشهري<input name="salary" type="number" value="${v('salary')}" dir="ltr" ${isMgr() ? '' : 'disabled'}></label>` : ''}
       <label>البنشري (يستقبل طلبات الصيانة)<select name="is_tech" ${ro}><option value="false">لا</option><option value="true" ${c.is_tech ? 'selected' : ''}>نعم — بنشري</option></select></label>

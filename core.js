@@ -136,7 +136,7 @@ const X = {
 for (const k in X) { const r = Object.assign({}, L[k].r, X[k].r); Object.assign(L[k], X[k]); L[k].r = r; }
 const t = () => L[S.lang] || L.ar;
 function speak(text, lg) {
-  try { speechSynthesis.cancel(); const u = new SpeechSynthesisUtterance(text); u.lang = { ar: 'ar-SA', en: 'en-US', ur: 'ur-PK' }[lg || S.lang]; u.rate = .9; speechSynthesis.speak(u); } catch (e) { }
+  try { speechSynthesis.cancel(); const u = new SpeechSynthesisUtterance(text); u.lang = { ar: 'ar-SA', en: 'en-US', ur: 'ur-PK', ps: 'ps-AF' }[lg || S.lang]; u.rate = .9; speechSynthesis.speak(u); } catch (e) { }
 }
 
 /* ---------- قائمة الانتظار (IndexedDB) — تتحمل الصور والفيديو بدون نت ---------- */

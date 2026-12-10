@@ -3,6 +3,8 @@
 html,body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Cairo,system-ui,sans-serif}
 [lang=ur],[lang=ur] *{font-family:'Noto Nastaliq Urdu',Cairo,sans-serif;line-height:1.9}
 [lang=ur] .codein,[lang=ur] [dir=ltr]{font-family:Cairo,system-ui,sans-serif}
+[lang=ps],[lang=ps] *{font-family:'Noto Naskh Arabic',Cairo,sans-serif;line-height:1.8}
+[lang=ps] .codein,[lang=ps] [dir=ltr]{font-family:Cairo,system-ui,sans-serif}
 button,input,select,textarea{font:inherit;color:inherit}
 input,select,textarea{width:100%;padding:12px 14px;border:1.5px solid var(--line);border-radius:12px;background:#fff;outline:none;transition:border .15s}
 input:focus,select:focus,textarea:focus{border-color:var(--pr2)}
