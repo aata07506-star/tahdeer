@@ -1,7 +1,7 @@
 /* تحضير v2 — لوحة الإدارة */
 'use strict';
 const A = { tab: 'today', ym: null, day: null, proj: '', data: null, view: null, slip: null, filter: 'active', slipFilter: 'all', sec: 'data', wend: null, excF: 'pending' };
-const ROLE_AR = { owner: 'الرئيس', exec: 'المدير التنفيذي', supervisor: 'مشرف ميدان', accountant: 'محاسب' };
+const ROLE_AR = { owner: 'رئيس', exec: 'المدير التنفيذي', supervisor: 'مشرف ميدان', accountant: 'محاسب' };
 const role = () => S.me?.role;
 const isMgr = () => ['owner', 'exec'].includes(role());
 const canMoney = () => ['owner', 'exec', 'accountant'].includes(role());
@@ -11,13 +11,13 @@ const supScope = () => role() === 'supervisor' && S.me.projects && S.me.projects
 function adminLogin(err, mode = 'in') {
   document.documentElement.dir = 'rtl'; document.documentElement.lang = 'ar';
   app().innerHTML = `<div class="login fade">
-    <div class="hero"><div class="logo">${ICON.logo}</div><h1>لوحة الإدارة</h1></div>
+    <div class="hero">${brandStripe()}<div class="blogo">${logoWord(54)}</div><b class="bname">${BRAND.ar}</b><h1>لوحة الإدارة</h1></div>
     <form class="card" id="af">
       <div class="seg"><button type="button" data-m="in" class="${mode === 'in' ? 'on' : ''}">دخول</button><button type="button" data-m="up" class="${mode === 'up' ? 'on' : ''}">حساب جديد</button></div>
       ${mode === 'up' ? '<label>الاسم</label><input id="an" required>' : ''}
       <label>البريد الإلكتروني</label><input id="ae" type="email" dir="ltr" required autocomplete="email">
       <label>كلمة المرور</label><input id="ap" type="password" dir="ltr" required minlength="8" autocomplete="${mode === 'up' ? 'new-password' : 'current-password'}">
-      ${mode === 'up' ? '<p class="hint">الحساب الجديد يحتاج دعوة من الرئيس أو المدير التنفيذي بنفس البريد.</p>' : ''}
+      ${mode === 'up' ? '<p class="hint">الحساب الجديد يحتاج دعوة من الرئيس بنفس البريد.</p>' : ''}
       ${err ? `<p class="err">${esc(err)}</p>` : ''}
       <button class="btn big" id="ab">${mode === 'up' ? 'إنشاء الحساب' : 'دخول'}</button>
     </form>
@@ -44,6 +44,7 @@ async function aStart() {
   if (!data || data.active === false) { await sb.auth.signOut(); S.session = null; return adminLogin(error ? 'خطأ في قاعدة البيانات: ' + errMsg(error) : data ? 'حسابك موقوف' : 'هذا الحساب غير مسجل في الإدارة'); }
   S.me = data; A.ym = rYM(); A.day = rDate(); A.wend = rDate();
   if (role() === 'accountant') A.tab = 'slips';
+  if (role() === 'exec') A.tab = 'xw';
   await aLoad(); aRender();
   clearInterval(A.timer);
   A.timer = setInterval(async () => { if (S.kind === 'staff' && document.visibilityState === 'visible' && !document.querySelector('.ov') && !document.activeElement?.matches('input,textarea,select')) { await aLoad(); if (S.kind === 'staff') aRender(true); } }, 120000);
@@ -137,7 +138,7 @@ function aRender(silent) {
   const body = A.view ? aManage(A.view) : A.slip ? aSlip(A.slip) : A.tab === 'more' ? aMore(rest) : ({ today: aToday, alerts: () => aAlerts(al), trucks: aTrucks, workers: aWorkers, exc: aExc, slips: aSlips, reports: () => aReports() + aReportsField(), field: aField, archive: aArchive, msgs: aMsgs, proj: aProj, set: aSet, audit: aAudit, owner: aOwner }[A.tab])();
   const y = window.scrollY;
   const moreOn = A.tab === 'more' || !primK.includes(A.tab);
-  app().innerHTML = `<div class="adm">
+  app().innerHTML = `<div class="adm">${brandStripe()}
     <header class="ahead">${sub ? `<button class="icb" data-back aria-label="رجوع"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M9 5 16 12l-7 7-1.4-1.4L13.2 12 7.6 6.4z"/></svg></button>` : ''}
       <div class="brand">${sub ? '' : ICON.logo}<div><b>${esc(sub ? (A.view ? cName(A.view) : 'التمشيط') : A.tab === 'more' ? 'المزيد' : cur ? cur[1] : '')}</b><small>${esc(st().company || 'تحضير')} · ${esc(S.me.name || S.me.email)}</small></div></div>
       <button class="icb" id="rf" aria-label="تحديث"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 4a8 8 0 0 1 7.4 5H17v2h6V5h-2v2.3A10 10 0 1 0 22 12h-2a8 8 0 1 1-8-8"/></svg></button></header>
@@ -488,19 +489,19 @@ function aSet() {
   const f = (k, l, type = 'number', step = '0.01') => `<label>${l}<input name="${k}" type="${type}" ${type === 'number' ? `step="${step}"` : ''} value="${type === 'time' ? t5(s[k]) : esc(s[k])}" dir="ltr" ${ro}></label>`;
   return `<h2>الإعدادات</h2><form data-f="settings" class="card frm">
     <label>اسم المؤسسة<input name="company" value="${esc(s.company || '')}" ${ro}></label>
-    <details class="dt"><summary>بيانات ترويسة الخطابات الرسمية</summary><label>السجل التجاري<input name="cr_no" value="${esc(s.cr_no || '')}" dir="ltr" ${ro}></label><label>العنوان<input name="address" value="${esc(s.address || '')}" ${ro}></label><label>اسم المفوض بالتوقيع<input name="signer" value="${esc(s.signer || '')}" ${ro}></label><label>صفته<input name="signer_job" value="${esc(s.signer_job || '')}" placeholder="مثال: المدير العام" ${ro}></label></details>
+    <details class="dt"><summary>بيانات ترويسة الخطابات الرسمية</summary><label>الاسم بالإنجليزي<input name="company_en" value="${esc(s.company_en || '')}" dir="ltr" ${ro}></label><label>البريد الرسمي<input name="email" type="email" value="${esc(s.email || '')}" dir="ltr" ${ro}></label><label>بريد احتياطي<input name="email2" type="email" value="${esc(s.email2 || '')}" dir="ltr" ${ro}></label><label>رقم الهاتف<input name="phone" value="${esc(s.phone || '')}" dir="ltr" ${ro}></label><label>السجل التجاري<input name="cr_no" value="${esc(s.cr_no || '')}" dir="ltr" ${ro}></label><label>العنوان<input name="address" value="${esc(s.address || '')}" ${ro}></label><label>اسم المفوض بالتوقيع<input name="signer" value="${esc(s.signer || '')}" ${ro}></label><label>صفته<input name="signer_job" value="${esc(s.signer_job || '')}" placeholder="مثال: المدير العام" ${ro}></label></details>
     ${f('salary', 'الراتب الشهري الافتراضي')}${f('daily_rate', 'اليومية (الراتب ÷ 30)')}${f('friday_pay', 'يومية الجمعة')}${f('ot_rate', 'الأوفر تايم (ريال/ساعة)')}${f('std_hours', 'ساعات الدوام اليومي', 'number', '0.5')}${f('late_grace', 'التأخير المسموح (دقيقة)', 'number', '1')}
     ${f('day_start', 'بداية الشفت النهاري الافتراضي', 'time')}${f('day_end', 'نهاية الشفت النهاري', 'time')}${f('last_in_day', 'آخر وقت لتسجيل البداية (نهاري)', 'time')}
     ${f('break_from', 'الاستراحة من', 'time')}${f('break_to', 'الاستراحة إلى', 'time')}
     ${f('night_start', 'بداية الشفت الليلي', 'time')}${f('night_end', 'نهاية الشفت الليلي', 'time')}${f('last_in_night', 'آخر وقت لتسجيل البداية (ليلي)', 'time')}
     ${isMgr() ? '<button class="btn">حفظ الإعدادات</button>' : ''}</form>
     <h2>فريق الإدارة</h2><section class="card">${D.staff.map(x => `<div class="li"><span><b>${esc(x.name || '')}</b> <small class="mut" dir="ltr">${esc(x.email)}</small>${x.active === false ? ' <span class="tag red">موقوف</span>' : ''}${x.projects?.length ? ` <small class="mut">مشاريعه: ${x.projects.map(pName).join('، ')}</small>` : ''}</span>
-      <span>${x.role === 'owner' ? '<span class="tag green">الرئيس</span>' : isMgr() ? `<select class="auto" data-a2="role" data-id="${x.id}">${['exec', 'supervisor', 'accountant'].map(r => `<option value="${r}" ${x.role === r ? 'selected' : ''}>${ROLE_AR[r]}</option>`).join('')}</select>
+      <span>${x.role === 'owner' ? '<span class="tag green">رئيس</span>' : isMgr() ? `<select class="auto" data-a2="role" data-id="${x.id}">${['exec', 'supervisor', 'accountant'].map(r => `<option value="${r}" ${x.role === r ? 'selected' : ''}>${ROLE_AR[r]}</option>`).join('')}</select>
         ${x.role === 'supervisor' ? `<button class="ghost xs" data-a="staffProj" data-id="${x.id}">المشاريع</button>` : ''}
         <button class="ghost xs" data-a="staffActive" data-id="${x.id}" data-v="${x.active === false ? 'true' : 'false'}">${x.active === false ? 'تفعيل' : 'إيقاف'}</button>${isOwnerR() ? `<button class="ghost xs red" data-a="staffDel" data-id="${x.id}">حذف</button>` : ''}` : `<span class="tag">${ROLE_AR[x.role]}</span>`}</span></div>`).join('')}
     ${D.invites.map(i => `<div class="li"><span dir="ltr">${esc(i.email)}</span><span><span class="tag amber">مدعو (${ROLE_AR[i.role]})</span>${isMgr() ? ` <button class="btn green xs" data-a="invShare" data-e="${esc(i.email)}" data-r="${i.role}">📤 إرسال الدعوة</button> <button class="ghost xs" data-a="invDel" data-e="${esc(i.email)}">إلغاء</button>` : ''}</span></div>`).join('')}
-    ${isMgr() ? `<form data-f="invite" class="send wrap"><input name="e" type="email" placeholder="بريد الشخص" dir="ltr" required><select name="r">${['exec', 'supervisor', 'accountant'].map(r => `<option value="${r}">${ROLE_AR[r]}</option>`).join('')}</select><button class="btn">دعوة</button></form>
-      <p class="hint">الصلاحيات: <b>المدير التنفيذي</b> كل شيء · <b>مشرف الميدان</b> الحضور والعمال والمعدات والأعذار (اطلاع) بدون مبالغ · <b>المحاسب</b> التماشيط والتقارير. بعد الدعوة يفتح الشخص رابط الإدارة ويختار «حساب جديد» بنفس البريد.</p>` : ''}</section>
+    ${isMgr() ? `<form data-f="invite" class="send wrap"><input name="e" type="email" placeholder="بريد الشخص" dir="ltr" required><select name="r">${(isOwnerR() ? ['exec', 'supervisor', 'accountant', 'owner'] : ['exec', 'supervisor', 'accountant']).map(r => `<option value="${r}">${r === 'owner' ? 'رئيس (شريك في الإدارة)' : ROLE_AR[r]}</option>`).join('')}</select><button class="btn">دعوة</button></form>
+      <p class="hint">الصلاحيات: <b>رئيس</b> كل شيء (يمكن يكونون أكثر من واحد) · <b>المدير التنفيذي</b> تقارير وملخصات يومية وأسبوعية وشهرية للاطلاع فقط · <b>مشرف الميدان</b> الحضور والعمال والمعدات والأعذار (اطلاع) بدون مبالغ · <b>المحاسب</b> التماشيط والتقارير. بعد الدعوة يفتح الشخص رابط الإدارة ويختار «حساب جديد» بنفس البريد.</p>` : ''}</section>
     <h2>الروابط والنسخ الاحتياطي</h2><section class="card"><p>رابط العمال: <b dir="ltr">${esc(location.origin + location.pathname)}</b></p><p>رابط الإدارة: <b dir="ltr">${esc(location.origin + location.pathname)}#admin</b></p>
       ${isMgr() ? '<button class="btn" data-a="backup">💾 تنزيل نسخة احتياطية كاملة</button><p class="hint">ننصح بتنزيل نسخة كل أسبوع وحفظها في مكان آمن. لا يُحذف أي شيء تلقائياً من النظام.</p>' : ''}</section>`;
 }

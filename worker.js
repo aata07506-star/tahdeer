@@ -22,7 +22,7 @@ function bindHelp(root) {
 function workerLogin(err) {
   const T = t(); setDir();
   app().innerHTML = `<div class="login fade">
-    <div class="hero"><div class="logo">${ICON.logo}</div><h1>${esc(T.app)}</h1>${langBar()}</div>
+    <div class="hero">${brandStripe()}<div class="blogo">${logoWord(50)}</div><b class="bname">${S.lang === 'ar' ? BRAND.ar : BRAND.en + ' ' + BRAND.en2}</b><h1>${esc(T.app)}</h1>${langBar()}</div>
     <form class="card" id="lf">
       <label for="code">${esc(T.codeL)}</label>
       <input id="code" inputmode="numeric" autocomplete="off" maxlength="8" class="codein" dir="ltr" placeholder="••••••••">
@@ -223,7 +223,7 @@ function wRender() {
   const unread = W.msgs.filter(m => m.from_staff && !m.read_at).length;
   const expSoon = [me.iqama_exp, me.license_exp].some(d => d && daysTo(d) <= 30);
   app().innerHTML = `<div class="wk">
-    <header class="whead"><div><h2>${esc(T.hello)} ${esc((me.name || '').split(' ')[0])}</h2>
+    ${brandStripe()}<header class="whead"><div><h2>${esc(T.hello)} ${esc((me.name || '').split(' ')[0])}</h2>
       <small>${esc(sh.name)} · ${fTT(sh.start, S.lang)} – ${fTT(sh.end, S.lang)}</small>
       <small dir="ltr">#${esc(me.code)}${eq ? ' · ' + esc(eq.id) + (eq.plate ? ' · ' + esc(eq.plate) : '') : ''}${W.proj ? ' · ' + esc(W.proj.name) : ''}</small></div>
       <div class="hr">${langBar()}<button class="ghost sm" id="lo">${esc(T.logout)}</button></div></header>
