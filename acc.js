@@ -283,7 +283,7 @@ function expForm() {
     <div class="f2"><div class="fg"><label>المورد</label><input id="fVn" list="vendL"></div><div class="fg"><label>رقم الفاتورة</label><input id="fI" dir="ltr"></div></div>
     <datalist id="vendL">${[...new Set(AC.d.exp.map(e => e.vendor).filter(Boolean))].slice(0, 200).map(v => `<option value="${esc(v)}">`).join('')}</datalist>
     <div class="f2"><div class="fg"><label>طريقة الدفع</label><select id="fP">${PAYS.map(p => `<option>${p}</option>`).join('')}</select></div><div class="fg"><label>الرقم الضريبي للمورد</label><input id="fVt" dir="ltr" inputmode="numeric"></div></div>
-    <div class="fg"><label>صور الفاتورة / الإيصال</label><div class="phs" id="fPh"></div><div class="row2" style="margin-top:6px"><button type="button" class="ghost" id="fCam">📷 صوّر</button><button type="button" class="ghost" id="fFile">📎 من الجوال</button></div></div>
+    <div class="fg"><label>رقم أو اسم صورة الفاتورة في ملفك</label><input id="fPf" placeholder="مثال: 220.jpg" dir="ltr"><small class="mut">الصور تبقى محفوظة عندك برا التطبيق، وهنا تكتب اسمها عشان تلقاها</small></div>
     <div class="fg"><label>ملاحظات</label><textarea id="fNo" rows="2"></textarea></div>
     <p class="err" id="fE"></p>
     <div class="row2"><button class="ghost" data-cancel>إلغاء</button><button class="btn" id="fS">حفظ</button></div>`);
@@ -327,9 +327,6 @@ function expForm() {
       b.innerHTML = `<p class="hint">يتوزع على القلابات العشرين بالتساوي في حساب الشهر.</p>`;
     } else b.innerHTML = `<p class="hint">ما يدخل في التكاليف (تحويل بين الحسابات أو العهد).</p>`;
   }
-  const drawPh = () => { $q('#fPh').innerHTML = F.photos.map((p, i) => `<span class="x">${p.startsWith('data:application/pdf') ? '<span class="th pdf">PDF</span>' : `<img class="th" src="${p}">`}<button type="button" data-x="${i}">×</button></span>`).join(''); el.querySelectorAll('[data-x]').forEach(b => b.onclick = () => { F.photos.splice(+b.dataset.x, 1); drawPh(); }); };
-  $q('#fCam').onclick = async () => { try { const p = await capture('photo'); if (p) { F.photos.push(p); drawPh(); } } catch (e) { const p = await pickImage(); if (p) { F.photos.push(p); drawPh(); } } };
-  $q('#fFile').onclick = async () => { const p = await pickImage(); if (p) { F.photos.push(p); drawPh(); } };
   setT('eq');
   el.q('[data-cancel]').onclick = () => el.close();
   $q('#fS').onclick = async () => {
@@ -352,8 +349,8 @@ function expForm() {
     if (F.target === 'stock') { p.item = $q('#fIt').value.trim(); p.qty = num($q('#fQ').value); if (!p.item) return err('اكتب الصنف'); if (!isFinite(p.qty)) return err('اكتب الكمية'); }
     $q('#fS').disabled = true; $q('#fS').textContent = 'جاري الحفظ…';
     try {
-      p.photos = [];
-      for (const ph of F.photos) p.photos.push(await up(`acc/${day.slice(0, 7)}/${Date.now()}-${Math.random().toString(36).slice(2, 7)}.${extOf(ph)}`, ph));
+      const pf = $q('#fPf').value.trim();
+      if (pf) p.note = ['صورة الفاتورة في ملفك: ' + pf, p.note].filter(Boolean).join(' — ');
       const { error } = await sb.rpc('acc_add_exp', { p });
       if (error) throw error;
       el.close(); toast('تم حفظ المصروف ✓');

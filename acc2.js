@@ -116,13 +116,12 @@ function payForm(cid) {
     <p class="hint" id="pH"></p>
     <div class="f2"><div class="fg"><label>المبلغ المحوّل</label><input id="pA" inputmode="decimal" dir="ltr"></div><div class="fg"><label>التاريخ</label><input id="pD" type="date" value="${rDate()}" max="${rDate()}"></div></div>
     <div class="fg"><label>رقم الحوالة / البنك</label><input id="pR"></div>
-    <div class="fg"><label>صورة الإيصال</label><div class="phs" id="pPh"></div><button type="button" class="ghost" id="pF" style="margin-top:6px">📎 إرفاق</button></div>
+    <div class="fg"><label>رقم أو اسم صورة الإيصال في ملفك</label><input id="pPf" dir="ltr"></div>
     <div class="fg"><label>ملاحظات</label><input id="pN" placeholder="مثال: جزء من القسط 6"></div>
     <p class="err" id="pE"></p>
     <div class="row2"><button class="ghost" data-cancel>إلغاء</button><button class="btn" id="pS">حفظ</button></div>`);
   const hint = () => { const c = AC.d.cons.find(x => x.id === +el.q('#pC').value), s = c && conStat(c); el.q('#pH').innerHTML = s ? `المتبقي ${nf(s.remaining)}${s.next ? ` · القسط الجاي ${nf(s.next.left)} (${s.next.due})` : ''}` : ''; };
   el.q('#pC').onchange = hint; hint();
-  el.q('#pF').onclick = async () => { const p = await pickImage(); if (p) { photos.push(p); el.q('#pPh').innerHTML = photos.map(x => x.startsWith('data:application/pdf') ? '<span class="th pdf">PDF</span>' : `<img class="th" src="${x}">`).join(''); } };
   el.q('[data-cancel]').onclick = () => el.close();
   el.q('#pS').onclick = async () => {
     const a = num(el.q('#pA').value), day = el.q('#pD').value;
@@ -130,8 +129,8 @@ function payForm(cid) {
     if (isClosed(day.slice(0, 7))) return el.q('#pE').textContent = 'الشهر مقفل';
     el.q('#pS').disabled = true;
     try {
-      const ph = []; for (const p of photos) ph.push(await up(`acc/${day.slice(0, 7)}/pay-${Date.now()}-${Math.random().toString(36).slice(2, 6)}.${extOf(p)}`, p));
-      const { error } = await sb.from('acc_pay').insert({ contract_id: +el.q('#pC').value, day, amount: a, ref: el.q('#pR').value.trim() || null, note: el.q('#pN').value.trim() || null, photos: ph.length ? ph : null });
+      const pf = el.q('#pPf').value.trim(), nt = [pf ? 'صورة الإيصال في ملفك: ' + pf : '', el.q('#pN').value.trim()].filter(Boolean).join(' — ');
+      const { error } = await sb.from('acc_pay').insert({ contract_id: +el.q('#pC').value, day, amount: a, ref: el.q('#pR').value.trim() || null, note: nt || null });
       if (error) throw error;
       el.close(); toast('تم تسجيل السداد ✓'); await accLoad(); render();
     } catch (e) { el.q('#pS').disabled = false; el.q('#pE').textContent = errMsg(e); }
