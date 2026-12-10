@@ -1,6 +1,6 @@
 /* تحضير v2 — تطبيق العامل */
 'use strict';
-const W = { tab: 'home', att: [], stops: [], excuses: [], leaves: [], msgs: [], advs: [], docs: [], shifts: [], wins: [], eqs: [], proj: null };
+const W = { tab: 'home', att: [], stops: [], excuses: [], leaves: [], msgs: [], advs: [], docs: [], shifts: [], wins: [], eqs: [], proj: null, jobs: [], custody: [], warns: [] };
 
 function langBar() {
   return `<div class="lg">${[['ar', 'عربي'], ['en', 'EN'], ['ur', 'اردو']].map(([x, l]) => `<button data-lang="${x}" class="${S.lang === x ? 'on' : ''}" lang="${x}">${l}</button>`).join('')}</div>`;
@@ -91,15 +91,18 @@ async function wRefresh(first) {
       q('advances', x => x.eq('code', c).order('created_at', { ascending: false }).limit(20)),
       q('documents', x => x.eq('code', c).order('created_at', { ascending: false })),
       q('shifts', x => x), q('ot_windows', x => x.gte('to_day', rDate())), q('equipment', x => x),
-      S.me.project_id ? sb.from('projects').select('*').eq('id', S.me.project_id).maybeSingle() : Promise.resolve({ data: null })
+      S.me.project_id ? sb.from('projects').select('*').eq('id', S.me.project_id).maybeSingle() : Promise.resolve({ data: null }),
+      q('jobs', x => x.gte('day', from).order('created_at', { ascending: false }).limit(300)),
+      q('custody', x => x.eq('code', c).order('given_day', { ascending: false })),
+      q('warnings', x => x.eq('code', c).order('day', { ascending: false }))
     ]);
     const bad = rs.find(r => r.error); if (bad) throw bad.error;
     if (rs[0].data) S.me = rs[0].data;
     if (S.me.status !== 'active') { await sb.auth.signOut(); S.session = null; return workerLogin(t().locked); }
     [, W.att, W.stops, W.excuses, W.leaves, W.msgs, W.advs, W.docs, W.shifts, W.wins, W.eqs] = rs.map(r => r.data || []);
-    W.proj = rs[11].data;
+    W.proj = rs[11].data; W.jobs = rs[12].data || []; W.custody = rs[13].data || []; W.warns = rs[14].data || [];
     localStorage.setItem('tz-me', JSON.stringify({ me: S.me, st: S.st }));
-    localStorage.setItem('tz-wcache', JSON.stringify({ att: W.att, stops: W.stops, excuses: W.excuses, leaves: W.leaves, msgs: W.msgs, advs: W.advs, docs: W.docs, shifts: W.shifts, wins: W.wins, eqs: W.eqs, proj: W.proj }));
+    localStorage.setItem('tz-wcache', JSON.stringify({ att: W.att, stops: W.stops, excuses: W.excuses, leaves: W.leaves, msgs: W.msgs, advs: W.advs, docs: W.docs, shifts: W.shifts, wins: W.wins, eqs: W.eqs, proj: W.proj, jobs: W.jobs, custody: W.custody, warns: W.warns }));
     W.msgs.filter(x => x.from_staff && !x.read_at).forEach(x => sb.from('messages').update({ read_at: new Date().toISOString() }).eq('id', x.id));
   } catch (e) {
     if (first) Object.assign(W, JSON.parse(localStorage.getItem('tz-wcache') || '{}'));
@@ -214,7 +217,8 @@ function myEq(ds) {
 function wRender() {
   const T = t(), me = S.me; setDir();
   const v = wView(), sh = shiftOf(me, W.shifts), eq = myEq(shiftDay(sh));
-  const body = W.tab === 'month' ? wMonth(v, sh) : W.tab === 'inbox' ? wInbox() : W.tab === 'docs' ? wDocs() : wHome(v, sh, eq);
+  if (W.tab === 'jobs' && !me.is_tech) W.tab = 'home';
+  const body = W.tab === 'month' ? wMonth(v, sh) : W.tab === 'inbox' ? wInboxField() + wInbox() : W.tab === 'docs' ? wDocs() + wDocsField() : W.tab === 'jobs' ? wJobs() : wHome(v, sh, eq);
   const unread = W.msgs.filter(m => m.from_staff && !m.read_at).length;
   const expSoon = [me.iqama_exp, me.license_exp].some(d => d && daysTo(d) <= 30);
   app().innerHTML = `<div class="wk">
@@ -225,8 +229,8 @@ function wRender() {
     ${!navigator.onLine ? `<div class="bar warn">${esc(T.offl)}</div>` : ''}
     ${QCACHE.length ? `<div class="bar">⏳ ${esc(T.q.replace('{n}', QCACHE.length))}</div>` : ''}
     <main class="wbody fade">${body}</main>
-    <nav class="tabs t4">${[['home', ICON.home], ['month', ICON.cal], ['inbox', ICON.chat], ['docs', ICON.doc]].map(([k, i]) =>
-      `<button data-tab="${k}" class="${W.tab === k ? 'on' : ''}">${i}<span>${esc(T.tabs[k])}</span>${k === 'inbox' && unread ? `<b class="dot">${unread}</b>` : ''}${k === 'docs' && expSoon ? '<b class="dot">!</b>' : ''}</button>`).join('')}</nav>
+    <nav class="tabs ${me.is_tech ? 't5' : 't4'}">${[['home', ICON.home], ...(me.is_tech ? [['jobs', ICON.wrench]] : []), ['month', ICON.cal], ['inbox', ICON.chat], ['docs', ICON.doc]].map(([k, i]) =>
+      `<button data-tab="${k}" class="${W.tab === k ? 'on' : ''}">${i}<span>${esc(T.tabs[k])}</span>${k === 'inbox' && unread + unackW() ? `<b class="dot">${unread + unackW()}</b>` : ''}${k === 'jobs' && openJobs().length ? `<b class="dot">${openJobs().length}</b>` : ''}${k === 'docs' && expSoon ? '<b class="dot">!</b>' : ''}</button>`).join('')}</nav>
   </div>`;
   bindLang(wRender); bindHelp(app());
   $('#lo').onclick = logout;
@@ -234,6 +238,7 @@ function wRender() {
   app().querySelectorAll('[data-act]').forEach(b => b.onclick = () => wAct(b.dataset.act, b.dataset));
   const ot = $('#otc'); if (ot) ot.onchange = () => { enqueue({ t: 'ot', day: ot.dataset.day, v: ot.checked }); setTimeout(wRender, 50); };
   if (W.tab === 'inbox') bindInbox();
+  bindField();
   signMedia(app());
   clearInterval(W.tick); W.tick = setInterval(() => { if (S.kind === 'worker' && $('#live') && !document.querySelector('.ov')) wRender(); }, 60000);
 }
@@ -245,7 +250,7 @@ function wHome(v, sh, eq) {
   const exToday = v.excuses.find(e => e.day === today);
   const lvNow = leaveOn(v.leaves, today), lvReq = v.leaves.find(l => l.status === 'requested');
   const std = s.std_hours * H, daily = r2(+(me.salary || s.salary) / 30);
-  let html = '';
+  let html = wHomeField();
   // تنبيهات الوثائق (أحمر يومي قبل 30 يوم)
   [['iqama_exp', T.fIqExp], ['license_exp', T.fLicExp]].forEach(([k, l]) => { if (me[k] && daysTo(me[k]) <= 30) html += `<div class="bar bad">⚠ ${esc(l)}: ${daysTo(me[k]) < 0 ? esc(T.expd) : esc(T.expIn.replace('{n}', daysTo(me[k])))} <button class="ghost xs" data-tab-go="docs" onclick="W.tab='docs';wRender()">${esc(T.docUpd)}</button></div>`; });
   // تنبيه الأوفر تايم المعتمد
@@ -292,6 +297,7 @@ function wHome(v, sh, eq) {
   }
   const todays = v.stops.filter(x => x.day === ds);
   if (todays.length) html += `<h3>${esc(T.stop)}</h3>` + todays.map(x => `<div class="card sm"><b>${esc(T.r[x.reason] || x.reason)}</b> <small class="mut">${fT(x.started_at, lg)} – ${x.ended_at ? fT(x.ended_at, lg) : '…'}</small></div>`).join('');
+  html += wFieldBtns();
   if (me.sponsored && !lvNow) html += lvReq ? `<p class="mut sm center">🌴 ${esc(T.leaveReq)}</p>` : `<button class="ghost wide sm2" data-act="annual">🌴 ${esc(T.annualBtn)}</button>`;
   return html + helpBtn('home');
 }
@@ -468,7 +474,9 @@ async function wAct(act, d) {
       await enqueue({ t: 'out', day: ds, at: now, reason: 'sick' });
       await enqueue({ t: 'excuse', day: ds, kind: 'sick', text: T.r.sick + (r.note ? ': ' + r.note : ''), files: { voice: r.voice } });
     }
-    toast(T.stopSaved); wRender();
+    toast(T.stopSaved);
+    if (['brk', 'flat'].includes(r.reason) && await confirmSheet(T.askTech, T.reqTech)) await requestTech(r.reason === 'flat' ? 'flat' : 'other', r.media && r.media.startsWith('data:image') ? r.media : null, r.note);
+    wRender();
   } else if (act === 'stopEnd') {
     await enqueue({ t: 'stopEnd', sid: d.sid ? +d.sid : null, start: d.start, at: new Date().toISOString() });
     toast(T.endStop); wRender();
@@ -498,7 +506,7 @@ async function wAct(act, d) {
       await enqueue({ t: 'doc', kind: d.kind, expiry: exp, files: { doc: ph } });
       me[d.k] = exp; el.close(); toast(T.docSaved); wRender();
     };
-  }
+  } else await wActField(act, d);
 }
 async function shortExcuse(day, wk) {
   const T = t(), s = st();

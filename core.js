@@ -178,7 +178,7 @@ async function up(path, dataUrl) {
 }
 const extOf = u => { const m = (u.match(/^data:([^;]+)/) || [])[1] || ''; return m.includes('jpeg') ? 'jpg' : m.includes('png') ? 'png' : m.includes('pdf') ? 'pdf' : m.includes('mp4') ? (m.startsWith('video') ? 'mp4' : 'm4a') : m.includes('quicktime') ? 'mov' : m.includes('ogg') ? 'ogg' : m.includes('mpeg') ? 'mp3' : 'webm'; };
 async function runOp(op) {
-  const c = S.me.code, base = `${c}/${op.ym}/${op.id}`, f = {};
+  const c = S.me.code, base = op.t.startsWith('job') ? `${c}/jobs/${op.id}` : `${c}/${op.ym}/${op.id}`, f = {};
   for (const k in op.files || {}) if (op.files[k]) f[k] = await up(`${base}-${k}.${extOf(op.files[k])}`, op.files[k]);
   let r;
   const T = sb.from.bind(sb);
@@ -199,6 +199,7 @@ async function runOp(op) {
     case 'adv': r = await T('advances').insert({ code: c, amount: op.amount, month: op.ym }); break;
     case 'annual': r = await T('leaves').insert({ code: c, kind: 'annual', from_day: addDays(rDate(), 1) }); break;
     case 'doc': r = await T('documents').insert({ code: c, kind: op.kind, path: f.doc || null, expiry: op.expiry || null }); break;
+    default: r = await runOp2(op, f, c);
   }
   if (r && r.error) throw r.error;
 }

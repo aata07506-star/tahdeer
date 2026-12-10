@@ -73,14 +73,20 @@ async function aLoad() {
     isOwnerR() ? sb.from('worker_bank').select('*') : none,
     sb.from('code_log').select('*').order('at', { ascending: false }).limit(300),
     sb.from('documents').select('*').order('created_at', { ascending: false }),
-    isMgr() ? sb.from('audit').select('*').order('at', { ascending: false }).limit(300) : none
+    isMgr() ? sb.from('audit').select('*').order('at', { ascending: false }).limit(300) : none,
+    sb.from('jobs').select('*').gte('day', lo).lt('day', hi).order('created_at', { ascending: false }),
+    sb.from('custody').select('*').order('given_day', { ascending: false }),
+    sb.from('fuel').select('*').gte('day', lo).lt('day', hi).order('day', { ascending: false }),
+    sb.from('warnings').select('*').order('day', { ascending: false }).limit(1000),
+    sb.from('violations').select('*').order('at', { ascending: false }).limit(1000),
+    sb.from('accidents').select('*').order('at', { ascending: false }).limit(500)
   ]);
   const bad = qs.find(q => q.error); if (bad) toast('خطأ في التحميل: ' + errMsg(bad.error) + (/relation|column|function/i.test(errMsg(bad.error)) ? ' — شغّل ملف التحديث fix2.sql' : ''), true);
-  const k = ['st', 'codes', 'projects', 'equipment', 'shifts', 'wins', 'att', 'stops', 'excuses', 'leaves', 'advs', 'msgs', 'staff', 'invites', 'slips', 'items', 'bank', 'log', 'docs', 'audit'];
+  const k = ['st', 'codes', 'projects', 'equipment', 'shifts', 'wins', 'att', 'stops', 'excuses', 'leaves', 'advs', 'msgs', 'staff', 'invites', 'slips', 'items', 'bank', 'log', 'docs', 'audit', 'jobs', 'custody', 'fuel', 'warns', 'viols', 'accs'];
   const D = {}; k.forEach((x, i) => D[x] = qs[i].data || []);
   S.st = D.st && !Array.isArray(D.st) ? D.st : S.st;
   const sc = supScope();
-  if (sc) { D.codes = D.codes.filter(c => !c.project_id || sc.includes(c.project_id)); const ok = new Set(D.codes.map(c => c.code)); ['att', 'stops', 'excuses', 'leaves', 'msgs'].forEach(x => D[x] = D[x].filter(r => ok.has(r.code))); }
+  if (sc) { D.codes = D.codes.filter(c => !c.project_id || sc.includes(c.project_id)); const ok = new Set(D.codes.map(c => c.code)); ['att', 'stops', 'excuses', 'leaves', 'msgs', 'custody', 'warns', 'fuel', 'accs'].forEach(x => D[x] = D[x].filter(r => ok.has(r.code))); D.jobs = D.jobs.filter(j => ok.has(j.code) || ok.has(j.tech_code) || D.codes.some(c => c.is_tech && c.code === j.tech_code)); }
   A.data = D;
 }
 const D_ = () => A.data;
@@ -98,11 +104,11 @@ function aRender(silent) {
   document.documentElement.dir = 'rtl'; document.documentElement.lang = 'ar';
   const al = alerts();
   const pendExc = D_().excuses.filter(e => e.decision === 'pending').length;
-  const all = [['today', 'اليوم'], ['alerts', 'التنبيهات', al.length], ['trucks', 'المعدات'], ['workers', 'العمال'], ['exc', 'الأعذار', pendExc], ['slips', 'التماشيط'], ['reports', 'التقارير'], ['msgs', 'الرسائل والسلف'], ['proj', 'المشاريع والشفتات'], ['set', 'الإعدادات'], ['audit', 'السجل'], ['owner', 'مدد (خاص)']];
-  const allow = { owner: all.map(x => x[0]), exec: all.map(x => x[0]).filter(x => x !== 'owner'), supervisor: ['today', 'alerts', 'trucks', 'workers', 'exc', 'msgs'], accountant: ['today', 'slips', 'reports', 'exc', 'msgs'] }[role()] || ['today'];
+  const all = [['today', 'اليوم'], ['alerts', 'التنبيهات', al.length], ['trucks', 'المعدات'], ['workers', 'العمال'], ['exc', 'الأعذار', pendExc], ['slips', 'التماشيط'], ['reports', 'التقارير'], ['field', 'الميدان', fieldBadge()], ['archive', 'الأرشيف'], ['msgs', 'الرسائل والسلف'], ['proj', 'المشاريع والشفتات'], ['set', 'الإعدادات'], ['audit', 'السجل'], ['owner', 'مدد (خاص)']];
+  const allow = { owner: all.map(x => x[0]), exec: all.map(x => x[0]).filter(x => x !== 'owner'), supervisor: ['today', 'alerts', 'trucks', 'workers', 'exc', 'field', 'archive', 'reports', 'msgs'], accountant: ['today', 'slips', 'reports', 'exc', 'field', 'archive', 'msgs'] }[role()] || ['today'];
   const tabs = all.filter(x => allow.includes(x[0]));
   if (!allow.includes(A.tab)) A.tab = allow[0];
-  const body = A.view ? aManage(A.view) : A.slip ? aSlip(A.slip) : ({ today: aToday, alerts: () => aAlerts(al), trucks: aTrucks, workers: aWorkers, exc: aExc, slips: aSlips, reports: aReports, msgs: aMsgs, proj: aProj, set: aSet, audit: aAudit, owner: aOwner }[A.tab])();
+  const body = A.view ? aManage(A.view) : A.slip ? aSlip(A.slip) : ({ today: aToday, alerts: () => aAlerts(al), trucks: aTrucks, workers: aWorkers, exc: aExc, slips: aSlips, reports: () => aReports() + aReportsField(), field: aField, archive: aArchive, msgs: aMsgs, proj: aProj, set: aSet, audit: aAudit, owner: aOwner }[A.tab])();
   const y = window.scrollY;
   app().innerHTML = `<div class="adm">
     <header class="ahead"><div class="brand">${ICON.logo}<div><b>${esc(st().company || 'تحضير')}</b><small>${esc(S.me.name || S.me.email)} · ${ROLE_AR[role()] || ''}</small></div></div>
@@ -191,12 +197,13 @@ function alerts() {
   D.att.filter(a => a.checklist && Object.values(a.checklist).includes('bad') && a.day >= addDays(ds, -1)).forEach(a => out.push(['brk', `فحص المعدة ${a.equipment_id || ''} (${cName(a.code)}): ${Object.entries(a.checklist).filter(x => x[1] === 'bad').map(x => L.ar.ci[x[0]] || x[0]).join('، ')}`, a.code]));
   D.leaves.filter(l => l.status === 'requested').forEach(l => out.push(['leave', `${cName(l.code)} طلب إجازة سنوية من ${l.from_day}`, l.code]));
   if (canMoney()) { const pa = D.advs.filter(a => a.status === 'requested').length; if (pa) out.push(['adv', `${pa} طلب سلفة بانتظار الموافقة`]); }
+  alertsField(out);
   const um = D.msgs.filter(m => !m.from_staff && !m.read_at).length; if (um) out.push(['msg', `${um} رسالة جديدة من العمال`]);
   return out;
 }
 function aAlerts(al) {
-  const ic = { late: '⏰', forgot: '⏳', far: '📍', doc: '📄', exc: '📝', med: '🩺', ot: '🌙', meter: '🔢', brk: '🔧', leave: '🌴', adv: '💵', msg: '💬' };
-  const ttl = { late: 'التأخير', forgot: 'دوام منسي', far: 'خارج النطاق', doc: 'وثائق', exc: 'أعذار', med: 'تقارير طبية', ot: 'أوفر تايم', meter: 'العداد', brk: 'أعطال', leave: 'إجازات', adv: 'سلف', msg: 'رسائل' };
+  const ic = { job: '🔧', acc: '🚨', viol: '🚦', oil: '🛢', late: '⏰', forgot: '⏳', far: '📍', doc: '📄', exc: '📝', med: '🩺', ot: '🌙', meter: '🔢', brk: '🔧', leave: '🌴', adv: '💵', msg: '💬' };
+  const ttl = { job: 'طلبات البنشري', acc: 'حوادث', viol: 'مخالفات', oil: 'صيانة', late: 'التأخير', forgot: 'دوام منسي', far: 'خارج النطاق', doc: 'وثائق', exc: 'أعذار', med: 'تقارير طبية', ot: 'أوفر تايم', meter: 'العداد', brk: 'أعطال', leave: 'إجازات', adv: 'سلف', msg: 'رسائل' };
   const g = {}; al.forEach(x => (g[x[0]] = g[x[0]] || []).push(x));
   return `<h2>التنبيهات</h2>${Object.keys(g).map(k => `<section class="card"><h3>${ic[k]} ${ttl[k]} (${g[k].length})</h3>${g[k].map(([, m, c]) => `<div class="li"><span>${esc(m)}</span>${c ? `<button class="ghost xs" data-w="${c}">فتح</button>` : ''}</div>`).join('')}</section>`).join('') || '<p class="mut">لا توجد تنبيهات 👍</p>'}`;
 }
@@ -212,7 +219,7 @@ function aTrucks() {
       <div class="sp"><b dir="ltr">${ICON.truck} ${esc(e.id)}</b>${e.status === 'broken' ? '<span class="tag red">معطلة</span>' : n === 2 ? '<span class="tag">ممتلئ</span>' : n === 0 ? '<span class="tag green">شاغرة</span>' : '<span class="tag amber">فيها شفت شاغر</span>'}</div>
       <small class="mut">${esc(e.kind || '')} ${e.plate ? '· لوحة ' + esc(e.plate) : ''} · ${esc(pName(e.project_id))}</small>
       ${slot(d.day, '☀ نهار')}${slot(d.night, '🌙 ليل')}
-      ${e.broken_note ? `<small class="red">${esc(e.broken_note)}</small>` : ''}
+      ${e.broken_note ? `<small class="red">${esc(e.broken_note)}</small>` : ''}${truckField(e)}
       <div class="acts"><button class="ghost xs" data-a="eqEdit" data-id="${esc(e.id)}">تعديل</button><button class="ghost xs ${e.status === 'broken' ? '' : 'red'}" data-a="eqBroken" data-id="${esc(e.id)}">${e.status === 'broken' ? '✓ تم الإصلاح' : '🔧 تعليم كمعطلة'}</button></div></div>`;
   }).join('');
   return `<h2>المعدات</h2><div class="kpis"><div><small>ممتلئ (نهار + ليل)</small><b>${full}</b></div><div><small>فيها شفت شاغر</small><b class="green">${half}</b></div><div><small>شاغرة تماماً</small><b class="amber">${empty}</b></div></div>
@@ -235,7 +242,7 @@ function aWorkers() {
 
 function aManage(code) {
   const D = D_(), c = D.codes.find(x => x.code === code); if (!c) { A.view = null; return aToday(); }
-  const secs = [['data', 'البيانات والوثائق'], ['assign', 'المشروع والمعدة'], ['leaves', 'الإجازات'], ['code', 'الكود والجهاز'], ['month', 'دوام الشهر'], ['stop', 'الإيقاف / العودة']];
+  const secs = [['data', 'البيانات والوثائق'], ['assign', 'المشروع والمعدة'], ['leaves', 'الإجازات'], ['code', 'الكود والجهاز'], ['month', 'دوام الشهر'], ['file', 'الملف الكامل'], ['field', 'العهد والإنذارات'], ['stop', 'الإيقاف / العودة']];
   const docs = D.docs.filter(d => d.code === code);
   const firstPh = D.att.filter(a => a.code === code && a.in_photo).sort((a, b) => a.day < b.day ? -1 : 1)[0];
   let body = '';
@@ -250,6 +257,7 @@ function aManage(code) {
       <label>لغة التطبيق<select name="lang" ${ro}>${[['ar', 'عربي'], ['en', 'English'], ['ur', 'اردو']].map(([k, l]) => `<option value="${k}" ${c.lang === k ? 'selected' : ''}>${l}</option>`).join('')}</select></label>
       <label>الكفالة<select name="sponsored" ${ro}><option value="true" ${c.sponsored ? 'selected' : ''}>على الكفالة</option><option value="false" ${!c.sponsored ? 'selected' : ''}>خارج الكفالة</option></select></label>
       ${canMoney() ? `<label>الراتب الشهري<input name="salary" type="number" value="${v('salary')}" dir="ltr" ${isMgr() ? '' : 'disabled'}></label>` : ''}
+      <label>البنشري (يستقبل طلبات الصيانة)<select name="is_tech" ${ro}><option value="false">لا</option><option value="true" ${c.is_tech ? 'selected' : ''}>نعم — بنشري</option></select></label>
       <label>أول يوم عمل فعلي<input name="start_date" type="date" value="${v('start_date')}" ${isMgr() ? '' : 'disabled'}></label>
       ${ro ? '' : '<button type="button" class="btn" data-a="saveData" data-c="' + code + '">حفظ البيانات</button>'}</form>
       <section class="card"><div class="sp"><h3>أرشيف الوثائق</h3>${ro ? '' : `<button class="ghost xs" data-a="docAdd" data-c="${code}">+ إضافة وثيقة</button>`}</div>
@@ -296,6 +304,8 @@ function aManage(code) {
       <div class="kpis"><div><small>أيام العمل</small><b>${p.present}</b></div><div><small>الساعات</small><b>${Math.round(hNum(p.ms))}</b></div><div><small>التقييم</small><b>${p.grade}</b><i>${p.pct}%</i></div></div>
       ${money_ ? `<button class="btn" data-s="${code}">فتح التمشيط</button>` : ''}
       <section class="card">${dayTable(c, p, money_)}</section>`;
+  } else if (A.sec === 'file') { body = aWorkerFile(c);
+  } else if (A.sec === 'field') { body = aWorkerField(c);
   } else if (A.sec === 'stop') {
     body = isMgr() ? `<section class="card">${c.stop_date ? `<p>موقوف عن العمل من <b>${c.stop_date}</b> — ${esc(c.stop_reason || '')}</p>
       <form data-f="reinstate" data-c="${code}" class="send wrap"><label>تاريخ المباشرة الجديدة<input type="date" name="d" value="${rDate()}" required></label><button class="btn green">إعادة للعمل</button></form>`
@@ -441,7 +451,7 @@ function aSet() {
   const f = (k, l, type = 'number', step = '0.01') => `<label>${l}<input name="${k}" type="${type}" ${type === 'number' ? `step="${step}"` : ''} value="${type === 'time' ? t5(s[k]) : esc(s[k])}" dir="ltr" ${ro}></label>`;
   return `<h2>الإعدادات</h2><form data-f="settings" class="card frm">
     <label>اسم المؤسسة<input name="company" value="${esc(s.company || '')}" ${ro}></label>
-    ${f('salary', 'الراتب الشهري الافتراضي')}${f('daily_rate', 'اليومية (الراتب ÷ 30)')}${f('friday_pay', 'يومية الجمعة')}${f('ot_rate', 'الأوفر تايم (ريال/ساعة)')}${f('std_hours', 'ساعات الدوام اليومي', 'number', '0.5')}${f('late_grace', 'التأخير المسموح (دقيقة)', 'number', '1')}
+    ${f('salary', 'الراتب الشهري الافتراضي')}${f('daily_rate', 'اليومية (الراتب ÷ 30)')}${f('friday_pay', 'يومية الجمعة')}${f('ot_rate', 'الأوفر تايم (ريال/ساعة)')}${f('std_hours', 'ساعات الدوام اليومي', 'number', '0.5')}${f('late_grace', 'التأخير المسموح (دقيقة)', 'number', '1')}${f('oil_every', 'تغيير الزيت كل (قراءة عداد) — 0 بدون تنبيه', 'number', '1')}
     ${f('day_start', 'بداية الشفت النهاري الافتراضي', 'time')}${f('day_end', 'نهاية الشفت النهاري', 'time')}${f('last_in_day', 'آخر وقت لتسجيل البداية (نهاري)', 'time')}
     ${f('break_from', 'الاستراحة من', 'time')}${f('break_to', 'الاستراحة إلى', 'time')}
     ${f('night_start', 'بداية الشفت الليلي', 'time')}${f('night_end', 'نهاية الشفت الليلي', 'time')}${f('last_in_night', 'آخر وقت لتسجيل البداية (ليلي)', 'time')}
@@ -458,7 +468,7 @@ function aSet() {
 }
 
 /* ---------- سجل التعديلات ---------- */
-const TBL_AR = { codes: 'العمال/الأكواد', equipment: 'المعدات', excuses: 'الأعذار', leaves: 'الإجازات', payslips: 'التماشيط', payslip_items: 'بنود التمشيط', advances: 'السلف', attendance: 'الحضور', shifts: 'الشفتات', ot_windows: 'الأوفر تايم', staff: 'الإدارة', staff_invites: 'الدعوات', settings: 'الإعدادات', projects: 'المشاريع', stops: 'التوقفات', worker_bank: 'البنوك', documents: 'الوثائق' };
+const TBL_AR = { jobs: 'طلبات البنشري', custody: 'العهد', fuel: 'الديزل', warnings: 'الإنذارات', violations: 'المخالفات', accidents: 'الحوادث', codes: 'العمال/الأكواد', equipment: 'المعدات', excuses: 'الأعذار', leaves: 'الإجازات', payslips: 'التماشيط', payslip_items: 'بنود التمشيط', advances: 'السلف', attendance: 'الحضور', shifts: 'الشفتات', ot_windows: 'الأوفر تايم', staff: 'الإدارة', staff_invites: 'الدعوات', settings: 'الإعدادات', projects: 'المشاريع', stops: 'التوقفات', worker_bank: 'البنوك', documents: 'الوثائق' };
 function aAudit() {
   const D = D_();
   return `<h2>سجل التعديلات</h2><p class="mut sm">كل قرار وتعديل من الإدارة يُسجل باسم من عمله ووقته، ولا يمكن حذفه. (آخر 300)</p>
@@ -499,7 +509,7 @@ async function aAct(act, d, el, ev) {
   const today = rDate();
   switch (act) {
     case 'back': A.view = null; A.slip = null; return aRender();
-    case 'sec': A.sec = d.v; return aRender();
+    case 'sec': A.sec = d.v; if (d.v === 'file') delete FILE[A.view]; return aRender();
     case 'filter': A.filter = d.v; return aRender();
     case 'excF': A.excF = d.v; return aRender();
     case 'slipF': A.slipFilter = d.v; return aRender();
@@ -523,7 +533,7 @@ async function aAct(act, d, el, ev) {
     case 'addCodes': { const r = await sb.rpc('add_codes', { n: 10 }); if (r.error) return toast(friendly(r.error), true); toast('أُنشئت ' + r.data + ' أكواد'); await aLoad(); return aRender(); }
     case 'saveData': {
       const o = {}; new FormData($('#cf2')).forEach((v, k) => o[k] = v === '' ? null : v);
-      if (o.sponsored != null) o.sponsored = o.sponsored === 'true'; if (o.salary != null) o.salary = +o.salary;
+      if (o.sponsored != null) o.sponsored = o.sponsored === 'true'; if (o.is_tech != null) o.is_tech = o.is_tech === 'true'; if (o.salary != null) o.salary = +o.salary;
       if (o.iqama_no) { o.iqama_no = toLatin(o.iqama_no); if (!/^[12]\d{9}$/.test(o.iqama_no)) return toast('رقم الهوية: 10 أرقام يبدأ بـ 1 أو 2', true); }
       if (o.phone) { o.phone = normPhone(o.phone); if (!/^05\d{8}$/.test(o.phone)) return toast('الجوال يبدأ بـ 05 (10 أرقام)', true); }
       return run(sb.from('codes').update(o).eq('code', d.c), 'تم الحفظ');
@@ -648,6 +658,7 @@ async function aAct(act, d, el, ev) {
       activeCodes().forEach(c => payOf(c).days.filter(x => x.kind !== 'na' && x.kind !== 'pre' && (act === 'csvDays' || x.e)).forEach(x => rows.push([x.ds, c.code, c.name, { full: 'كامل', short: 'ناقص', none: 'بدون تسجيل', abs: 'غياب', sick: 'مرض', leave: 'إجازة', fri: 'جمعة', live: 'جاري', today: 'اليوم' }[x.kind] || x.kind, x.a?.in_at ? fT(x.a.in_at) : '', x.a?.out_at ? fT(x.a.out_at) : '', x.a?.equipment_id || '', x.a?.meter_in ?? '', x.a?.meter_out ?? '', hNum(x.h), hNum(x.ot), x.e?.text || '', x.e ? x.e.decision : ''])));
       return csvDownload(`أيام-${A.ym}${act === 'csvDaysExc' ? '-أعذار' : ''}.csv`, rows);
     }
+    default: return aActField(act, d, el, ev, run);
     case 'backup': {
       const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([JSON.stringify({ at: new Date().toISOString(), data: D }, null, 1)], { type: 'application/json' })); a.download = `tahdeer-backup-${today}.json`; a.click(); return;
     }
