@@ -22,7 +22,8 @@ function alertsField(out) {
   D.jobs.filter(j => j.status === 'taken' && now - new Date(j.taken_at) > 2 * H).forEach(j => out.push(['job', `${j.tech_name} استلم طلب ${j.req_name || ''} من ${minTxt(mins(j.taken_at, new Date()))} وما وصل`, j.tech_code]));
   D.accs.filter(a => a.status === 'open').forEach(a => out.push(['acc', `حادث: ${cName(a.code)} — ${a.equipment_id || ''} — ${fDT(a.at)}${a.injuries ? ' — فيه إصابات!' : ''}`, a.code]));
   D.viols.filter(v => v.status === 'open').forEach(v => out.push(['viol', `مخالفة ${v.equipment_id || ''} ${fDT(v.at)} ${v.amount ? money(v.amount) + ' ريال' : ''} — ${v.code ? cName(v.code) : 'السائق غير محدد'}`, v.code]));
-  if (+s.oil_every > 0) D.equipment.forEach(e => { const sv = lastService(e.id).oil, cur = lastMeter(e.id); if (sv && sv.meter != null && cur != null && cur - sv.meter >= +s.oil_every) out.push(['oil', `${e.id}: موعد تغيير الزيت (آخر تغيير على ${sv.meter}، العداد الآن ${cur})`]); });
+  D.mstat.filter(m => m.state === 'overdue').forEach(m => out.push(['oil', `${m.equipment_id}: ${MK[m.kind]} متأخر${m.due_day ? ' (موعده ' + m.due_day + ')' : ''}${m.due_meter != null ? ' (عند العداد ' + m.due_meter + '، الحين ' + (m.cur_meter ?? '—') + ')' : ''}`]));
+  D.mstat.filter(m => m.state === 'soon').forEach(m => out.push(['oil', `${m.equipment_id}: ${MK[m.kind]} قرّب موعده${m.due_day ? ' (' + m.due_day + ')' : ''}${m.due_meter != null ? ' (عند العداد ' + m.due_meter + ')' : ''}`]));
 }
 function lastService(eq) {
   const r = {}; D_().jobs.filter(j => j.equipment_id === eq && j.status === 'done').sort((a, b) => a.done_at < b.done_at ? 1 : -1).forEach(j => { if (!r[j.kind]) r[j.kind] = j; });
@@ -257,3 +258,51 @@ async function aActField(act, d, el, ev, run) {
     }
   }
 }
+
+/* ---------- مواعيد صيانة القلابات ---------- */
+const MK = { oil: 'تغيير الزيت', filter: 'تغيير الفلاتر', grease: 'التشحيم', tyre: 'الكفرات', brake: 'الفرامل', service: 'الصيانة الدورية', other: 'أخرى' };
+const MS = { overdue: ['متأخر', 'red'], soon: ['قرّب', 'amber'], ok: ['سليم', 'green'], unknown: ['ما سُجّل قبل', ''] };
+const maintBadge = () => { const D = D_(); return D && D.mstat ? D.mstat.filter(m => m.state === 'overdue').length : 0; };
+const SUGGESTED = [['oil', 90, 'تغيير زيت المكينة'], ['filter', 180, 'فلتر زيت + هواء + ديزل'], ['grease', 7, 'تشحيم أسبوعي'], ['tyre', 30, 'فحص الكفرات والضغط'], ['brake', 90, 'فحص الفرامل'], ['service', 180, 'صيانة دورية شاملة']];
+function aMaint() {
+  const D = D_(), st_ = D.mstat, f = A.mf || 'due';
+  const docs = D.equipment.flatMap(e => [['istimara_exp', 'الاستمارة'], ['insurance_exp', 'التأمين'], ['inspection_exp', 'الفحص الدوري'], ['opcard_exp', 'كرت التشغيل']].filter(([k]) => e[k]).map(([k, l]) => ({ e: e.id, l, d: e[k], n: daysTo(e[k]) })));
+  const row = m => `<div class="li"><span><b>${MK[m.kind]}</b>${m.title ? ` <small class="mut">${esc(m.title)}</small>` : ''}<br><small class="mut">كل ${[m.every_days ? m.every_days + ' يوم' : '', m.every_meter ? m.every_meter + ' عداد' : ''].filter(Boolean).join(' أو ')} · آخر مرة: ${m.last_day || '—'}${m.last_meter != null ? ' (' + m.last_meter + ')' : ''} · الموعد: ${m.due_day || ''}${m.due_meter != null ? ' / عداد ' + m.due_meter : ''}${m.cur_meter != null ? ' · العداد الحين ' + m.cur_meter : ''}</small></span><span><span class="tag ${MS[m.state][1]}">${MS[m.state][0]}</span> <button class="ghost xs" data-a="mDone" data-e="${esc(m.equipment_id)}" data-k="${m.kind}">✓ تم</button></span></div>`;
+  const byEq = {}; st_.forEach(m => (byEq[m.equipment_id] = byEq[m.equipment_id] || []).push(m));
+  const list = f === 'due' ? st_.filter(m => m.state === 'overdue' || m.state === 'soon') : st_;
+  const n = s => st_.filter(m => m.state === s).length;
+  let h = `<div class="kpis"><div><small>متأخر</small><b class="red">${n('overdue')}</b></div><div><small>قرّب موعده</small><b class="amber">${n('soon')}</b></div><div><small>ما سُجّل قبل</small><b>${n('unknown')}</b></div></div>`;
+  if (!D.mplans.length) h += `<section class="card"><p>ما فيه خطط صيانة. تبي نضيف الخطط المقترحة لكل القلابات؟ (تقدر تعدّلها بعدين)</p><p class="mut sm">${SUGGESTED.map(x => `${MK[x[0]]} كل ${x[1]} يوم`).join(' · ')}</p><button class="btn" data-a="mSuggest">إضافة الخطط المقترحة</button></section>`;
+  h += `<div class="seg wide"><button data-a="mf" data-v="due" class="${f === 'due' ? 'on' : ''}">المستحق الحين</button><button data-a="mf" data-v="all" class="${f === 'all' ? 'on' : ''}">كل القلابات</button><button data-a="mf" data-v="plans" class="${f === 'plans' ? 'on' : ''}">الخطط</button><button data-a="mf" data-v="log" class="${f === 'log' ? 'on' : ''}">السجل</button></div>`;
+  if (f === 'plans') {
+    h += `<section class="card">${D.mplans.map(p => `<div class="li"><span><b>${MK[p.kind]}</b> ${p.title ? esc(p.title) : ''} — ${p.equipment_id ? 'القلاب ' + esc(p.equipment_id) : 'كل القلابات'}<br><small class="mut">كل ${[p.every_days ? p.every_days + ' يوم' : '', p.every_meter ? p.every_meter + ' عداد' : ''].filter(Boolean).join(' أو ')}</small></span><button class="ghost xs red" data-a="mPlanDel" data-id="${p.id}">حذف</button></div>`).join('') || '<p class="mut">لا يوجد</p>'}</section>
+      <form data-f="mPlanAdd" class="card frm"><h3>إضافة خطة</h3><label>القلاب<select name="e"><option value="">كل القلابات</option>${D.equipment.map(e => `<option>${esc(e.id)}</option>`).join('')}</select></label><label>النوع<select name="k">${Object.entries(MK).map(([k, l]) => `<option value="${k}">${l}</option>`).join('')}</select></label><label>كل كم يوم<input name="d" type="number" min="1" dir="ltr"></label><label>أو كل كم عداد (كم/ساعة)<input name="m" type="number" min="1" dir="ltr"></label><label>وصف<input name="t"></label><button class="btn">حفظ</button>
+      <p class="hint">خطة القلاب نفسه تتقدّم على خطة «كل القلابات». إذا حطيت أيام وعداد، أيهم يجي أول ينبّه. العداد يُؤخذ من قراءات السائقين عند بداية ونهاية الدوام.</p></form>`;
+  } else if (f === 'log') {
+    h += `<form data-f="mLog" class="card frm"><h3>تسجيل صيانة (ورشة / وكالة)</h3><label>القلاب<select name="e">${D.equipment.map(e => `<option>${esc(e.id)}</option>`).join('')}</select></label><label>النوع<select name="k">${Object.entries(MK).map(([k, l]) => `<option value="${k}">${l}</option>`).join('')}</select></label><label>التاريخ<input type="date" name="d" value="${rDate()}"></label><label>العداد<input name="m" type="number" step="0.1" dir="ltr"></label><label>التكلفة<input name="c" type="number" step="0.01" dir="ltr"></label><label>الورشة<input name="w"></label><label>ملاحظة<input name="n"></label><label class="chkl"><input type="checkbox" name="ph"> صورة الفاتورة</label><button class="btn">حفظ</button></form>
+      <p class="mut sm">شغل البنشري (زيت، فلاتر، تشحيم، كفرات) ينحسب تلقائياً من طلباته.</p>
+      <div class="tsw"><table class="tbl"><tr><th>التاريخ</th><th>القلاب</th><th>النوع</th><th>العداد</th><th>التكلفة</th><th>بواسطة</th><th>ملاحظة</th></tr>
+      ${[...D.mlog.map(l => ({ d: l.day, e: l.equipment_id, k: l.kind, m: l.meter, c: l.cost, by: l.workshop || 'ورشة', n: l.note, p: l.photo_path })), ...D.jobs.filter(j => j.status === 'done' && MK[j.kind] && j.kind !== 'other').map(j => ({ d: rDate(j.done_at), e: j.equipment_id, k: j.kind, m: j.meter, by: '🔧 ' + (j.tech_name || ''), n: j.work_note }))].sort((a, b) => a.d < b.d ? 1 : -1)
+        .map(r => `<tr><td>${r.d}</td><td>${esc(r.e || '')}</td><td>${MK[r.k]}</td><td>${r.m ?? ''}</td><td>${r.c != null ? money(r.c) : ''}</td><td>${esc(r.by)}</td><td>${esc(r.n || '')} ${r.p ? thumb(r.p, 'th sm') : ''}</td></tr>`).join('')}</table></div>`;
+  } else {
+    const eqs = Object.keys(byEq).filter(e => list.some(m => m.equipment_id === e));
+    h += eqs.map(e => `<section class="card"><h3 dir="ltr" style="text-align:start">🚚 ${esc(e)}</h3>${byEq[e].filter(m => list.includes(m)).sort((a, b) => ['overdue', 'soon', 'unknown', 'ok'].indexOf(a.state) - ['overdue', 'soon', 'unknown', 'ok'].indexOf(b.state)).map(row).join('')}</section>`).join('') || `<p class="mut">${f === 'due' ? 'ما فيه صيانة مستحقة 👍' : 'لا يوجد'}</p>`;
+    const dd = docs.filter(x => f === 'all' || x.n <= 30).sort((a, b) => a.n - b.n);
+    if (dd.length) h += `<section class="card"><h3>📄 أوراق القلابات</h3>${dd.map(x => `<div class="li"><span><b dir="ltr">${esc(x.e)}</b> · ${x.l}</span><span class="tag ${x.n < 0 ? 'red' : x.n <= 30 ? 'amber' : 'green'}">${x.d}${x.n < 0 ? ' منتهي' : x.n <= 30 ? ' (' + x.n + ' يوم)' : ''}</span></div>`).join('')}</section>`;
+    h += '<p class="mut sm">تواريخ الاستمارة والتأمين والفحص الدوري وكرت التشغيل تتعدل من «السائقين» ← «تعديل».</p>';
+  }
+  return h;
+}
+const _aActField = aActField;
+aActField = async function (act, d, el, ev, run) {
+  switch (act) {
+    case 'tsec': A.tsec = d.v; return aRender();
+    case 'mf': A.mf = d.v; return aRender();
+    case 'mSuggest': return run(sb.from('maint_plans').insert(SUGGESTED.map(([k, days, t]) => ({ kind: k, every_days: days, title: t }))), 'أُضيفت الخطط');
+    case 'mPlanAdd': if (!el.d.value && !el.m.value) return toast('حدد الأيام أو العداد', true); return run(sb.from('maint_plans').insert({ equipment_id: el.e.value || null, kind: el.k.value, every_days: el.d.value ? +el.d.value : null, every_meter: el.m.value ? +el.m.value : null, title: el.t.value || null }), 'تم');
+    case 'mPlanDel': if (!confirm('حذف الخطة؟')) return; return run(sb.from('maint_plans').delete().eq('id', d.id), 'حُذفت');
+    case 'mLog': { const p = el.ph.checked ? await pickImage().then(v => v ? uploadAdmin(v) : null) : null; return run(sb.from('maint_log').insert({ equipment_id: el.e.value, kind: el.k.value, day: el.d.value, meter: el.m.value ? +el.m.value : null, cost: el.c.value ? +el.c.value : null, workshop: el.w.value || null, note: el.n.value || null, photo_path: p }), 'تم تسجيل الصيانة'); }
+    case 'mDone': { const m = prompt(`تم ${MK[d.k]} للقلاب ${d.e} اليوم.\nقراءة العداد (اختياري):`); if (m == null) return; const v = parseFloat(toLatin(m)); return run(sb.from('maint_log').insert({ equipment_id: d.e, kind: d.k, meter: isNaN(v) ? null : v }), 'تم التسجيل'); }
+  }
+  return _aActField(act, d, el, ev, run);
+};

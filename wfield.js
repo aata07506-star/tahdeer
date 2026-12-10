@@ -2,6 +2,7 @@
 'use strict';
 const Y = {
   ar: {
+    mk: { oil: 'تغيير الزيت', filter: 'تغيير الفلاتر', grease: 'التشحيم', tyre: 'فحص الكفرات', brake: 'فحص الفرامل', service: 'الصيانة الدورية', other: 'صيانة' }, maintDue: 'قلابك عليه صيانة مستحقة: {k}', maintList: '🛠 صيانة مستحقة', maintStart: 'ابدأ الشغل', overdue: 'متأخر', soon: 'قرّب',
     jk: { flat: 'بنشر كفر', tyre: 'تغيير كفر', oil: 'تغيير زيت', filter: 'تغيير فلاتر', grease: 'تشحيم', other: 'أخرى' },
     reqTech: '🔧 طلب بنشري', reqWhy: 'وش تحتاج؟', reqPhoto: '📷 صورة (اختياري)', reqSentT: 'تم إرسال طلبك للبناشر', askTech: 'تبي تطلب بنشري الحين؟',
     jobOpen: 'طلبك بانتظار بنشري', jobTaken: '{n} استلم طلبك وهو في الطريق', jobArrived: '{n} وصل ويشتغل الحين', jobDoneT: 'تم الشغل', cancelReq: 'إلغاء الطلب', call: '📞 اتصال',
@@ -15,6 +16,7 @@ const Y = {
     keepOpen: 'خلّ التطبيق مفتوح عشان توصلك الطلبات أول بأول'
   },
   en: {
+    mk: { oil: 'Oil change', filter: 'Filters change', grease: 'Greasing', tyre: 'Tyre check', brake: 'Brake check', service: 'Periodic service', other: 'Maintenance' }, maintDue: 'Your truck has maintenance due: {k}', maintList: '🛠 Maintenance due', maintStart: 'Start job', overdue: 'Overdue', soon: 'Soon',
     jk: { flat: 'Flat tyre', tyre: 'Tyre change', oil: 'Oil change', filter: 'Filters change', grease: 'Greasing', other: 'Other' },
     reqTech: '🔧 Call tyre-man', reqWhy: 'What do you need?', reqPhoto: '📷 Photo (optional)', reqSentT: 'Your request was sent to the tyre-men', askTech: 'Do you want to call a tyre-man now?',
     jobOpen: 'Waiting for a tyre-man', jobTaken: '{n} accepted and is on the way', jobArrived: '{n} arrived and is working', jobDoneT: 'Work done', cancelReq: 'Cancel request', call: '📞 Call',
@@ -28,6 +30,7 @@ const Y = {
     keepOpen: 'Keep the app open to receive requests'
   },
   ur: {
+    mk: { oil: 'تیل بدلنا', filter: 'فلٹر بدلنا', grease: 'گریس', tyre: 'ٹائر چیک', brake: 'بریک چیک', service: 'دورانیہ سروس', other: 'مرمت' }, maintDue: 'آپ کی گاڑی کی مرمت کا وقت ہو گیا: {k}', maintList: '🛠 مرمت کا وقت', maintStart: 'کام شروع کریں', overdue: 'تاخیر', soon: 'جلد',
     jk: { flat: 'ٹائر پنکچر', tyre: 'ٹائر بدلنا', oil: 'تیل بدلنا', filter: 'فلٹر بدلنا', grease: 'گریس', other: 'دیگر' },
     reqTech: '🔧 پنکچر والا بلائیں', reqWhy: 'کیا چاہیے؟', reqPhoto: '📷 تصویر (اختیاری)', reqSentT: 'آپ کی درخواست بھیج دی گئی', askTech: 'کیا ابھی پنکچر والا بلانا ہے؟',
     jobOpen: 'پنکچر والے کا انتظار', jobTaken: '{n} نے قبول کیا، راستے میں ہے', jobArrived: '{n} پہنچ گیا اور کام کر رہا ہے', jobDoneT: 'کام ہو گیا', cancelReq: 'درخواست منسوخ', call: '📞 کال',
@@ -89,7 +92,9 @@ function wHomeField() {
   return h;
 }
 function wFieldBtns() {
-  const T = t(); let h = '';
+  const T = t(), eq = myEq(rDate()); let h = '';
+  const due = (W.maint || []).filter(m => eq && m.equipment_id === eq.id && m.state === 'overdue');
+  if (due.length && !S.me.is_tech) h += `<div class="bar warn">🛠 ${esc(T.maintDue.replace('{k}', due.map(m => T.mk[m.kind]).join('، ')))}</div>`;
   h += `<div class="fbtns"><button class="btn dark" data-act="reqTech">${esc(T.reqTech)}</button><button class="ghost" data-act="fuel">${esc(T.fuelBtn)}</button><button class="ghost red" data-act="acc">${esc(T.accBtn)}</button></div>`;
   return h;
 }
@@ -113,6 +118,8 @@ function wJobs() {
          <div class="row2"><button class="btn dark" data-act="jobMedia" data-id="${j.id}" data-m="photo">📷 ${esc(T.photo2)}</button><button class="btn dark" data-act="jobMedia" data-id="${j.id}" data-m="video">🎥 ${esc(T.video)}</button></div>
          <button class="btn green big" data-act="jobDone" data-id="${j.id}">${esc(T.finish)}</button>`}`)).join('');
   h += `<h3>${esc(T.newReqs)}</h3>` + (open.map(j => card(j, `<button class="btn big" data-act="jobTake" data-id="${j.id}">${esc(T.take)}</button>`)).join('') || `<p class="mut">${esc(T.noJobs)}</p>`);
+  const due = (W.maint || []).filter(m => m.state === 'overdue' || m.state === 'soon');
+  if (due.length) h += `<h3>${esc(T.maintList)}</h3><section class="card">${due.map(m => `<div class="li"><span><b dir="ltr">${esc(m.equipment_id)}</b> · ${esc(T.mk[m.kind])} <span class="tag ${m.state === 'overdue' ? 'red' : 'amber'}">${esc(T[m.state])}</span></span>${T.jk[m.kind] ? `<button class="btn xs" data-act="jobMaint" data-e="${esc(m.equipment_id)}" data-k="${m.kind}">${esc(T.maintStart)}</button>` : ''}</div>`).join('')}</section>`;
   h += `<button class="ghost wide" data-act="jobSelf">${esc(T.selfJob)}</button>`;
   h += `<h3>${esc(T.doneMonth)}</h3><div class="grid3 card"><div><small>${esc(T.jobsCnt)}</small><b>${done.length}</b></div><div><small>${esc(T.avgDur)}</small><b>${durs.length ? hT(durs.reduce((a, b) => a + b, 0) / durs.length, lg) : '—'}</b></div><div><small>${esc(T.dur)}</small><b>${hT(durs.reduce((a, b) => a + b, 0), lg)}</b></div></div>
     ${done.map(j => `<div class="card sm"><div class="sp"><b>${esc(T.jk[j.kind] || j.kind)} · ${esc(j.equipment_id || '')}</b><small>${rDate(j.done_at)}</small></div><small class="mut">${esc(j.req_name || '')} · ${esc(T.dur)} ${durTxt(j.arrive_at, j.done_at)}${j.work_note ? ' · ' + esc(j.work_note) : ''}</small></div>`).join('')}`;
@@ -202,6 +209,9 @@ async function wActField(act, d) {
     el.querySelectorAll('[data-k]').forEach(b => b.onclick = () => { kind = b.dataset.k; el.querySelectorAll('[data-k]').forEach(x => x.classList.toggle('on', x === b)); el.q('#so').disabled = false; });
     el.q('#sc').onclick = el.close;
     el.q('#so').onclick = async () => { el.close(); await direct(sb.from('jobs').insert({ kind, equipment_id: el.q('#se').value, note: el.q('#sn').value.trim() || null, tech_code: me.code })); W.tab = 'jobs'; wRender(); };
+  } else if (act === 'jobMaint') {
+    if (!await confirmSheet(`${d.e} · ${T.mk[d.k]}`, T.maintStart)) return;
+    await direct(sb.from('jobs').insert({ kind: d.k, equipment_id: d.e, note: T.mk[d.k], tech_code: me.code })); W.tab = 'jobs'; wRender();
   } else if (act === 'notif') {
     try { await Notification.requestPermission(); } catch (e) { }
     beep(); wRender();

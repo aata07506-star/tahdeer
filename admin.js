@@ -79,10 +79,13 @@ async function aLoad() {
     sb.from('fuel').select('*').gte('day', lo).lt('day', hi).order('day', { ascending: false }),
     sb.from('warnings').select('*').order('day', { ascending: false }).limit(1000),
     sb.from('violations').select('*').order('at', { ascending: false }).limit(1000),
-    sb.from('accidents').select('*').order('at', { ascending: false }).limit(500)
+    sb.from('accidents').select('*').order('at', { ascending: false }).limit(500),
+    sb.rpc('maint_status'),
+    sb.from('maint_plans').select('*').order('id'),
+    sb.from('maint_log').select('*').order('day', { ascending: false }).limit(1000)
   ]);
   const bad = qs.find(q => q.error); if (bad) toast('خطأ في التحميل: ' + errMsg(bad.error) + (/relation|column|function/i.test(errMsg(bad.error)) ? ' — شغّل ملف التحديث fix2.sql' : ''), true);
-  const k = ['st', 'codes', 'projects', 'equipment', 'shifts', 'wins', 'att', 'stops', 'excuses', 'leaves', 'advs', 'msgs', 'staff', 'invites', 'slips', 'items', 'bank', 'log', 'docs', 'audit', 'jobs', 'custody', 'fuel', 'warns', 'viols', 'accs'];
+  const k = ['st', 'codes', 'projects', 'equipment', 'shifts', 'wins', 'att', 'stops', 'excuses', 'leaves', 'advs', 'msgs', 'staff', 'invites', 'slips', 'items', 'bank', 'log', 'docs', 'audit', 'jobs', 'custody', 'fuel', 'warns', 'viols', 'accs', 'mstat', 'mplans', 'mlog'];
   const D = {}; k.forEach((x, i) => D[x] = qs[i].data || []);
   S.st = D.st && !Array.isArray(D.st) ? D.st : S.st;
   const sc = supScope();
@@ -187,7 +190,7 @@ function alerts() {
     [['iqama_exp', 'الإقامة'], ['license_exp', 'الرخصة']].forEach(([k, l]) => { if (c[k] && daysTo(c[k]) <= 30) out.push(['doc', `${l} — ${c.name}: ${daysTo(c[k]) < 0 ? 'منتهية' : 'تنتهي خلال ' + daysTo(c[k]) + ' يوم'}`, c.code]); });
     if (c.sponsored && c.start_date) { const yrs = Math.floor(daysTo(c.start_date) / -365); if (yrs >= 1 && !D.leaves.some(l => l.code === c.code && l.kind === 'annual' && l.from_day >= addDays(c.start_date, yrs * 365 - 30))) { const due = addDays(c.start_date, yrs * 365); if (daysTo(due) <= 0 && daysTo(due) > -60) out.push(['leave', `${c.name}: استحق إجازة سنوية (${due})`, c.code]); } }
   });
-  D.equipment.forEach(e => { if (e.istimara_exp && daysTo(e.istimara_exp) <= 30) out.push(['doc', `استمارة ${e.id}: ${daysTo(e.istimara_exp) < 0 ? 'منتهية' : 'تنتهي خلال ' + daysTo(e.istimara_exp) + ' يوم'}`]); });
+  D.equipment.forEach(e => [['istimara_exp', 'الاستمارة'], ['insurance_exp', 'التأمين'], ['inspection_exp', 'الفحص الدوري'], ['opcard_exp', 'كرت التشغيل']].forEach(([k, l]) => { if (e[k] && daysTo(e[k]) <= 30) out.push(['doc', `${l} — ${e.id}: ${daysTo(e[k]) < 0 ? 'منتهي' : 'ينتهي خلال ' + daysTo(e[k]) + ' يوم'}`]); }));
   D.excuses.filter(e => e.decision === 'pending').forEach(e => out.push(['exc', `عذر ${cName(e.code)} يوم ${e.day} بانتظار القرار`, e.code]));
   D.excuses.filter(e => e.kind === 'sick' && !e.report_path).forEach(e => out.push(['med', `${cName(e.code)}: تقرير طبي ناقص (${e.day})`, e.code]));
   D.att.filter(a => a.ot_claim && !a.ot_status && !otWindowFor(D.wins, a.project_id, a.day)).forEach(a => out.push(['ot', `${cName(a.code)}: أوفر تايم بدون اعتماد (${a.day})`, a.code]));
@@ -211,6 +214,8 @@ function aAlerts(al) {
 /* ---------- المعدات (شاغر / ممتلئ) ---------- */
 function eqDrivers(id) { const cs = activeCodes().filter(c => c.equipment_id === id); return { day: cs.find(c => c.shift !== 'night'), night: cs.find(c => c.shift === 'night') }; }
 function aTrucks() {
+  const tseg = `<div class="seg wide"><button data-a="tsec" data-v="drivers" class="${A.tsec !== 'maint' ? 'on' : ''}">🚚 السائقين</button><button data-a="tsec" data-v="maint" class="${A.tsec === 'maint' ? 'on' : ''}">🛠 الصيانة${maintBadge() ? ` <b class="dot">${maintBadge()}</b>` : ''}</button></div>`;
+  if (A.tsec === 'maint') return '<h2>المعدات</h2>' + tseg + aMaint();
   const D = D_(); let full = 0, half = 0, empty = 0;
   const cards = D.equipment.map(e => {
     const d = eqDrivers(e.id), n = (d.day ? 1 : 0) + (d.night ? 1 : 0); n === 2 ? full++ : n === 1 ? half++ : empty++;
@@ -222,7 +227,7 @@ function aTrucks() {
       ${e.broken_note ? `<small class="red">${esc(e.broken_note)}</small>` : ''}${truckField(e)}
       <div class="acts"><button class="ghost xs" data-a="eqEdit" data-id="${esc(e.id)}">تعديل</button><button class="ghost xs ${e.status === 'broken' ? '' : 'red'}" data-a="eqBroken" data-id="${esc(e.id)}">${e.status === 'broken' ? '✓ تم الإصلاح' : '🔧 تعليم كمعطلة'}</button></div></div>`;
   }).join('');
-  return `<h2>المعدات</h2><div class="kpis"><div><small>ممتلئ (نهار + ليل)</small><b>${full}</b></div><div><small>فيها شفت شاغر</small><b class="green">${half}</b></div><div><small>شاغرة تماماً</small><b class="amber">${empty}</b></div></div>
+  return `<h2>المعدات</h2>${tseg}<div class="kpis"><div><small>ممتلئ (نهار + ليل)</small><b>${full}</b></div><div><small>فيها شفت شاغر</small><b class="green">${half}</b></div><div><small>شاغرة تماماً</small><b class="amber">${empty}</b></div></div>
     <p class="mut sm">كل معدة لها سائق نهار وسائق ليل كحد أقصى. التعيين من صفحة العامل ← «التعيين».</p>
     <div class="trucks">${cards || '<p class="mut">أضف المعدات</p>'}</div>
     <form data-f="eqAdd" class="card send wrap"><input name="eid" placeholder="رقم المعدة" required><input name="pl" placeholder="رقم اللوحة"><input name="k" placeholder="النوع (قلاب…)"><button class="btn">إضافة معدة</button></form>`;
@@ -451,7 +456,7 @@ function aSet() {
   const f = (k, l, type = 'number', step = '0.01') => `<label>${l}<input name="${k}" type="${type}" ${type === 'number' ? `step="${step}"` : ''} value="${type === 'time' ? t5(s[k]) : esc(s[k])}" dir="ltr" ${ro}></label>`;
   return `<h2>الإعدادات</h2><form data-f="settings" class="card frm">
     <label>اسم المؤسسة<input name="company" value="${esc(s.company || '')}" ${ro}></label>
-    ${f('salary', 'الراتب الشهري الافتراضي')}${f('daily_rate', 'اليومية (الراتب ÷ 30)')}${f('friday_pay', 'يومية الجمعة')}${f('ot_rate', 'الأوفر تايم (ريال/ساعة)')}${f('std_hours', 'ساعات الدوام اليومي', 'number', '0.5')}${f('late_grace', 'التأخير المسموح (دقيقة)', 'number', '1')}${f('oil_every', 'تغيير الزيت كل (قراءة عداد) — 0 بدون تنبيه', 'number', '1')}
+    ${f('salary', 'الراتب الشهري الافتراضي')}${f('daily_rate', 'اليومية (الراتب ÷ 30)')}${f('friday_pay', 'يومية الجمعة')}${f('ot_rate', 'الأوفر تايم (ريال/ساعة)')}${f('std_hours', 'ساعات الدوام اليومي', 'number', '0.5')}${f('late_grace', 'التأخير المسموح (دقيقة)', 'number', '1')}
     ${f('day_start', 'بداية الشفت النهاري الافتراضي', 'time')}${f('day_end', 'نهاية الشفت النهاري', 'time')}${f('last_in_day', 'آخر وقت لتسجيل البداية (نهاري)', 'time')}
     ${f('break_from', 'الاستراحة من', 'time')}${f('break_to', 'الاستراحة إلى', 'time')}
     ${f('night_start', 'بداية الشفت الليلي', 'time')}${f('night_end', 'نهاية الشفت الليلي', 'time')}${f('last_in_night', 'آخر وقت لتسجيل البداية (ليلي)', 'time')}
@@ -460,7 +465,7 @@ function aSet() {
       <span>${x.role === 'owner' ? '<span class="tag green">الرئيس</span>' : isMgr() ? `<select class="auto" data-a2="role" data-id="${x.id}">${['exec', 'supervisor', 'accountant'].map(r => `<option value="${r}" ${x.role === r ? 'selected' : ''}>${ROLE_AR[r]}</option>`).join('')}</select>
         ${x.role === 'supervisor' ? `<button class="ghost xs" data-a="staffProj" data-id="${x.id}">المشاريع</button>` : ''}
         <button class="ghost xs" data-a="staffActive" data-id="${x.id}" data-v="${x.active === false ? 'true' : 'false'}">${x.active === false ? 'تفعيل' : 'إيقاف'}</button>${isOwnerR() ? `<button class="ghost xs red" data-a="staffDel" data-id="${x.id}">حذف</button>` : ''}` : `<span class="tag">${ROLE_AR[x.role]}</span>`}</span></div>`).join('')}
-    ${D.invites.map(i => `<div class="li"><span dir="ltr">${esc(i.email)}</span><span><span class="tag amber">مدعو (${ROLE_AR[i.role]})</span>${isMgr() ? ` <button class="ghost xs" data-a="invDel" data-e="${esc(i.email)}">إلغاء</button>` : ''}</span></div>`).join('')}
+    ${D.invites.map(i => `<div class="li"><span dir="ltr">${esc(i.email)}</span><span><span class="tag amber">مدعو (${ROLE_AR[i.role]})</span>${isMgr() ? ` <button class="btn green xs" data-a="invShare" data-e="${esc(i.email)}" data-r="${i.role}">📤 إرسال الدعوة</button> <button class="ghost xs" data-a="invDel" data-e="${esc(i.email)}">إلغاء</button>` : ''}</span></div>`).join('')}
     ${isMgr() ? `<form data-f="invite" class="send wrap"><input name="e" type="email" placeholder="بريد الشخص" dir="ltr" required><select name="r">${['exec', 'supervisor', 'accountant'].map(r => `<option value="${r}">${ROLE_AR[r]}</option>`).join('')}</select><button class="btn">دعوة</button></form>
       <p class="hint">الصلاحيات: <b>المدير التنفيذي</b> كل شيء · <b>مشرف الميدان</b> الحضور والعمال والمعدات والأعذار (اطلاع) بدون مبالغ · <b>المحاسب</b> التماشيط والتقارير. بعد الدعوة يفتح الشخص رابط الإدارة ويختار «حساب جديد» بنفس البريد.</p>` : ''}</section>
     <h2>الروابط والنسخ الاحتياطي</h2><section class="card"><p>رابط العمال: <b dir="ltr">${esc(location.origin + location.pathname)}</b></p><p>رابط الإدارة: <b dir="ltr">${esc(location.origin + location.pathname)}#admin</b></p>
@@ -624,13 +629,17 @@ async function aAct(act, d, el, ev) {
     case 'eqBroken': { const e = eqOf(d.id); if (e.status === 'broken') return run(sb.from('equipment').update({ status: 'ok', broken_note: null }).eq('id', d.id), 'المعدة سليمة'); const n = prompt('وصف العطل:'); if (n == null) return; return run(sb.from('equipment').update({ status: 'broken', broken_note: n }).eq('id', d.id), 'تم تعليم المعدة كمعطلة'); }
     case 'eqEdit': {
       const e = eqOf(d.id);
-      const s = sheet(`<h3>المعدة ${esc(e.id)}</h3><form class="frm1" id="ef"><label>رقم اللوحة<input name="plate" value="${esc(e.plate || '')}"></label><label>النوع<input name="kind" value="${esc(e.kind || '')}"></label><label>المشروع<select name="project_id"><option value="">—</option>${D.projects.map(p => `<option value="${p.id}" ${e.project_id === p.id ? 'selected' : ''}>${esc(p.name)}</option>`).join('')}</select></label><label>انتهاء الاستمارة<input name="istimara_exp" type="date" value="${e.istimara_exp || ''}"></label><label>انتهاء التأمين<input name="insurance_exp" type="date" value="${e.insurance_exp || ''}"></label><label>ملاحظة<input name="note" value="${esc(e.note || '')}"></label></form><div class="row2"><button class="ghost" id="ex">إلغاء</button><button class="btn" id="es">حفظ</button></div>`, 'rtl');
+      const s = sheet(`<h3>المعدة ${esc(e.id)}</h3><form class="frm1" id="ef"><label>رقم اللوحة<input name="plate" value="${esc(e.plate || '')}"></label><label>النوع<input name="kind" value="${esc(e.kind || '')}"></label><label>المشروع<select name="project_id"><option value="">—</option>${D.projects.map(p => `<option value="${p.id}" ${e.project_id === p.id ? 'selected' : ''}>${esc(p.name)}</option>`).join('')}</select></label><label>انتهاء الاستمارة<input name="istimara_exp" type="date" value="${e.istimara_exp || ''}"></label><label>انتهاء التأمين<input name="insurance_exp" type="date" value="${e.insurance_exp || ''}"></label><label>الفحص الدوري ينتهي<input name="inspection_exp" type="date" value="${e.inspection_exp || ''}"></label><label>كرت التشغيل ينتهي<input name="opcard_exp" type="date" value="${e.opcard_exp || ''}"></label><label>ملاحظة<input name="note" value="${esc(e.note || '')}"></label></form><div class="row2"><button class="ghost" id="ex">إلغاء</button><button class="btn" id="es">حفظ</button></div>`, 'rtl');
       s.q('#ex').onclick = s.close;
       s.q('#es').onclick = async () => { const o = {}; new FormData(s.q('#ef')).forEach((v, k) => o[k] = v || null); o.project_id = o.project_id ? +o.project_id : null; if (await run(sb.from('equipment').update(o).eq('id', e.id), 'تم')) s.close(); };
       return;
     }
     case 'settings': { const o = {}; new FormData(el).forEach((v, k) => o[k] = v); return run(sb.from('settings').update(o).eq('id', 1), 'تم حفظ الإعدادات'); }
     case 'invite': return run(sb.from('staff_invites').insert({ email: el.e.value.trim().toLowerCase(), role: el.r.value }), 'تمت الدعوة');
+    case 'invShare': {
+      const m = `السلام عليكم\nتمت إضافتك في لوحة إدارة «${st().company || 'تحضير'}» بصلاحية: ${ROLE_AR[d.r]}.\n\n1) افتح الرابط:\n${location.origin + location.pathname}#admin\n2) اضغط «حساب جديد»\n3) اكتب اسمك، وهذا البريد بالضبط: ${d.e}\n4) اختر كلمة مرور (8 أحرف أو أكثر) واحفظها عندك\n5) اضغط «إنشاء الحساب»\n\nبعدها تدخل دائماً من نفس الرابط بـ «دخول».`;
+      return navigator.share ? navigator.share({ text: m }).catch(() => { }) : navigator.clipboard.writeText(m).then(() => toast('تم نسخ رسالة الدعوة، الصقها في واتساب'));
+    }
     case 'invDel': return run(sb.from('staff_invites').delete().eq('email', d.e));
     case 'staffActive': return run(sb.from('staff').update({ active: d.v === 'true' }).eq('id', d.id), 'تم');
     case 'staffDel': if (!confirm('حذف هذا الشخص من الإدارة؟')) return; return run(sb.from('staff').delete().eq('id', d.id), 'حُذف');

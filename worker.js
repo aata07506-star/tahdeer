@@ -1,6 +1,6 @@
 /* تحضير v2 — تطبيق العامل */
 'use strict';
-const W = { tab: 'home', att: [], stops: [], excuses: [], leaves: [], msgs: [], advs: [], docs: [], shifts: [], wins: [], eqs: [], proj: null, jobs: [], custody: [], warns: [] };
+const W = { tab: 'home', att: [], stops: [], excuses: [], leaves: [], msgs: [], advs: [], docs: [], shifts: [], wins: [], eqs: [], proj: null, jobs: [], custody: [], warns: [], maint: [] };
 
 function langBar() {
   return `<div class="lg">${[['ar', 'عربي'], ['en', 'EN'], ['ur', 'اردو']].map(([x, l]) => `<button data-lang="${x}" class="${S.lang === x ? 'on' : ''}" lang="${x}">${l}</button>`).join('')}</div>`;
@@ -94,15 +94,16 @@ async function wRefresh(first) {
       S.me.project_id ? sb.from('projects').select('*').eq('id', S.me.project_id).maybeSingle() : Promise.resolve({ data: null }),
       q('jobs', x => x.gte('day', from).order('created_at', { ascending: false }).limit(300)),
       q('custody', x => x.eq('code', c).order('given_day', { ascending: false })),
-      q('warnings', x => x.eq('code', c).order('day', { ascending: false }))
+      q('warnings', x => x.eq('code', c).order('day', { ascending: false })),
+      sb.rpc('maint_status')
     ]);
     const bad = rs.find(r => r.error); if (bad) throw bad.error;
     if (rs[0].data) S.me = rs[0].data;
     if (S.me.status !== 'active') { await sb.auth.signOut(); S.session = null; return workerLogin(t().locked); }
     [, W.att, W.stops, W.excuses, W.leaves, W.msgs, W.advs, W.docs, W.shifts, W.wins, W.eqs] = rs.map(r => r.data || []);
-    W.proj = rs[11].data; W.jobs = rs[12].data || []; W.custody = rs[13].data || []; W.warns = rs[14].data || [];
+    W.proj = rs[11].data; W.jobs = rs[12].data || []; W.custody = rs[13].data || []; W.warns = rs[14].data || []; W.maint = rs[15].data || [];
     localStorage.setItem('tz-me', JSON.stringify({ me: S.me, st: S.st }));
-    localStorage.setItem('tz-wcache', JSON.stringify({ att: W.att, stops: W.stops, excuses: W.excuses, leaves: W.leaves, msgs: W.msgs, advs: W.advs, docs: W.docs, shifts: W.shifts, wins: W.wins, eqs: W.eqs, proj: W.proj, jobs: W.jobs, custody: W.custody, warns: W.warns }));
+    localStorage.setItem('tz-wcache', JSON.stringify({ att: W.att, stops: W.stops, excuses: W.excuses, leaves: W.leaves, msgs: W.msgs, advs: W.advs, docs: W.docs, shifts: W.shifts, wins: W.wins, eqs: W.eqs, proj: W.proj, jobs: W.jobs, custody: W.custody, warns: W.warns, maint: W.maint }));
     W.msgs.filter(x => x.from_staff && !x.read_at).forEach(x => sb.from('messages').update({ read_at: new Date().toISOString() }).eq('id', x.id));
   } catch (e) {
     if (first) Object.assign(W, JSON.parse(localStorage.getItem('tz-wcache') || '{}'));
