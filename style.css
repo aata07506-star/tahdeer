@@ -155,3 +155,4 @@ a.btn{text-decoration:none}a.ghost{text-decoration:none;color:inherit;display:in
 .send.wrap label{display:grid;gap:2px;font-size:12px;color:var(--mut);font-weight:700;flex:1 1 130px}
 @media print{.tl,.card{break-inside:avoid}}
 .frm .chkl,.send .chkl{display:flex!important;flex-direction:row;align-items:center;gap:8px;color:var(--ink)}.chkl input{width:22px!important;height:22px;flex:none}
+.ubar{height:10px;background:#e5e7eb;border-radius:9px;overflow:hidden;margin:8px 0}.ubar i{display:block;height:100%;border-radius:9px}.gone{display:inline-flex;align-items:center;justify-content:center;background:#f1f5f9;color:#64748b;font-size:12px;border-radius:10px;min-width:64px;min-height:64px;padding:6px}

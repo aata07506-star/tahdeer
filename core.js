@@ -318,12 +318,16 @@ function voiceBox(onChange) {
 const urlCache = {};
 async function signMedia(root) {
   const els = [...root.querySelectorAll('[data-path]')];
-  const need = [...new Set(els.map(e => e.dataset.path).filter(p => p && !urlCache[p]))];
+  const need = [...new Set(els.map(e => e.dataset.path).filter(p => p && !urlCache[p]))], missing = new Set();
   for (let i = 0; i < need.length; i += 100) {
     const { data } = await sb.storage.from('media').createSignedUrls(need.slice(i, i + 100), 3600);
-    (data || []).forEach(d => { if (d.signedUrl) urlCache[d.path] = d.signedUrl; });
+    (data || []).forEach(d => { if (d.signedUrl) urlCache[d.path] = d.signedUrl; else if (d.error && d.path) missing.add(d.path); });
   }
-  els.forEach(e => { const u = urlCache[e.dataset.path]; if (!u) return; if (e.tagName === 'A') e.href = u; else e.src = u; });
+    els.forEach(e => {
+    const u = urlCache[e.dataset.path];
+    if (!u) { if (missing.has(e.dataset.path)) { const g = document.createElement('span'); g.className = (e.className || '') + ' gone'; g.textContent = '🗄 مؤرشفة'; e.replaceWith(g); } return; }
+    if (e.tagName === 'A') e.href = u; else e.src = u;
+  });
 }
 const isVideo = p => /\.(webm|mp4|mov|3gp)$/i.test(p || '') && !/voice/.test(p || '');
 const isPdf = p => /\.pdf$/i.test(p || '');
