@@ -99,36 +99,68 @@ const pName = id => (D_().projects.find(p => p.id === id) || {}).name || '—';
 const eqOf = id => D_().equipment.find(e => e.id === id);
 const activeCodes = () => D_().codes.filter(c => c.status === 'active');
 const attOf = (code, ds) => D_().att.find(a => a.code === code && a.day === ds);
-const ctxFor = c => ({ att: D_().att.filter(a => a.code === c.code), stops: D_().stops.filter(s => s.code === c.code), excuses: D_().excuses.filter(e => e.code === c.code), leaves: D_().leaves.filter(l => l.code === c.code), items: D_().items.filter(i => i.code === c.code), advs: D_().advs.filter(a => a.code === c.code), shifts: D_().shifts, wins: D_().wins, slip: D_().slips.find(s => s.code === c.code) });
+const ctxFor = c => ({ att: D_().att.filter(a => a.code === c.code), stops: D_().stops.filter(s => s.code === c.code), excuses: D_().excuses.filter(e => e.code === c.code), leaves: D_().leaves.filter(l => l.code === c.code), items: D_().items.filter(i => i.code === c.code), advs: D_().advs.filter(a => a.code === c.code), shifts: D_().shifts, wins: D_().wins, slip: D_().slips.find(s => s.code === c.code), warns: (D_().warns || []).filter(w => w.code === c.code) });
 const payOf = (c, ym = A.ym) => payCalc(c, ym, ctxFor(c));
 const thumb = (p, cls = 'th') => mediaTag(p, cls);
 
+const AIC = {
+  today: '<path d="M4 11.5 12 5l8 6.5V20a1 1 0 0 1-1 1h-5v-6h-4v6H5a1 1 0 0 1-1-1z"/>',
+  alerts: '<path d="M12 3a6 6 0 0 0-6 6v4l-2 3h16l-2-3V9a6 6 0 0 0-6-6m-2 15a2 2 0 0 0 4 0z"/>',
+  workers: '<path d="M9 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8m-7 9a7 7 0 0 1 14 0zm15-9a3 3 0 1 0 0-6 3 3 0 0 0 0 6m1 2c2.8.5 4 2.9 4 7h-4c0-3-1-5.2-2.6-6.5.8-.3 1.7-.5 2.6-.5"/>',
+  trucks: '<path d="M2 6h11v9H2zm11 3h4l4 4v2h-8zM6 19a2 2 0 1 0 0-4 2 2 0 0 0 0 4m11 0a2 2 0 1 0 0-4 2 2 0 0 0 0 4"/>',
+  field: '<path d="M12 2 2 21h20zm0 6 1 7h-2zm0 9a1.2 1.2 0 1 1 0 2.4 1.2 1.2 0 0 1 0-2.4"/>',
+  exc: '<path d="M5 3h10l4 4v14H5zm9 1v4h4M8 12h8v2H8zm0 4h6v2H8z"/>',
+  slips: '<path d="M3 6h18v12H3zm9 3a3 3 0 1 0 0 6 3 3 0 0 0 0-6M6 9v6"/>',
+  reports: '<path d="M4 20V10h3v10zm6.5 0V4h3v16zM17 20v-7h3v7z"/>',
+  archive: '<path d="M3 4h18v4H3zm1 5h16v11H4zm5 3v2h6v-2z"/>',
+  msgs: '<path d="M4 4h16v12H8l-4 4z"/>',
+  proj: '<path d="M12 2a7 7 0 0 0-7 7c0 5 7 13 7 13s7-8 7-13a7 7 0 0 0-7-7m0 9.5a2.5 2.5 0 1 1 0-5 2.5 2.5 0 0 1 0 5"/>',
+  set: '<path d="m19.4 13 .1-1-.1-1 2-1.6-2-3.4-2.4 1a7 7 0 0 0-1.7-1L15 3h-4l-.3 2.5a7 7 0 0 0-1.7 1l-2.4-1-2 3.4L6.6 11l-.1 1 .1 1-2 1.6 2 3.4 2.4-1a7 7 0 0 0 1.7 1L11 21h4l.3-2.5a7 7 0 0 0 1.7-1l2.4 1 2-3.4zM13 15.5a3.5 3.5 0 1 1 0-7 3.5 3.5 0 0 1 0 7"/>',
+  audit: '<path d="M12 3a9 9 0 1 0 9 9h-2a7 7 0 1 1-2-5l-2 2h6V3l-2.3 2.3A9 9 0 0 0 12 3m-1 4v6l5 3 1-1.6-4-2.4V7z"/>',
+  owner: '<path d="M12 2 4 5v6c0 5 3.4 9.4 8 11 4.6-1.6 8-6 8-11V5zm-1 14-4-4 1.4-1.4 2.6 2.6 5.6-5.6L18 9z"/>',
+  more: '<path d="M4 4h7v7H4zm9 0h7v7h-7zM4 13h7v7H4zm9 0h7v7h-7z"/>'
+};
+const aic = k => `<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">${AIC[k] || AIC.more}</svg>`;
 function aRender(silent) {
   document.documentElement.dir = 'rtl'; document.documentElement.lang = 'ar';
   const al = alerts();
   const pendExc = D_().excuses.filter(e => e.decision === 'pending').length;
-  const all = [['today', 'اليوم'], ['alerts', 'التنبيهات', al.length], ['trucks', 'المعدات'], ['workers', 'العمال'], ['exc', 'الأعذار', pendExc], ['slips', 'التماشيط'], ['reports', 'التقارير'], ['field', 'الميدان', fieldBadge()], ['archive', 'الأرشيف'], ['msgs', 'الرسائل والسلف'], ['proj', 'المشاريع والشفتات'], ['set', 'الإعدادات'], ['audit', 'السجل'], ['owner', 'مدد (خاص)']];
+  const all = [['today', 'الرئيسية'], ['alerts', 'التنبيهات', al.length], ['workers', 'العمال'], ['field', 'الميدان', fieldBadge()], ['trucks', 'المعدات'], ['exc', 'الأعذار', pendExc], ['slips', 'التماشيط'], ['reports', 'التقارير'], ['archive', 'الأرشيف'], ['msgs', 'الرسائل والسلف'], ['proj', 'المشاريع والشفتات'], ['set', 'الإعدادات'], ['audit', 'سجل التعديلات'], ['owner', 'مدد (خاص)']];
   const allow = { owner: all.map(x => x[0]), exec: all.map(x => x[0]).filter(x => x !== 'owner'), supervisor: ['today', 'alerts', 'trucks', 'workers', 'exc', 'field', 'archive', 'reports', 'msgs'], accountant: ['today', 'slips', 'reports', 'exc', 'field', 'archive', 'msgs'] }[role()] || ['today'];
   const tabs = all.filter(x => allow.includes(x[0]));
-  if (!allow.includes(A.tab)) A.tab = allow[0];
-  const body = A.view ? aManage(A.view) : A.slip ? aSlip(A.slip) : ({ today: aToday, alerts: () => aAlerts(al), trucks: aTrucks, workers: aWorkers, exc: aExc, slips: aSlips, reports: () => aReports() + aReportsField(), field: aField, archive: aArchive, msgs: aMsgs, proj: aProj, set: aSet, audit: aAudit, owner: aOwner }[A.tab])();
+  if (A.tab !== 'more' && !allow.includes(A.tab)) A.tab = allow[0];
+  const primK = (role() === 'accountant' ? ['today', 'slips', 'exc', 'field'] : ['today', 'alerts', 'workers', 'field']).filter(k => allow.includes(k));
+  const prim = primK.map(k => tabs.find(x => x[0] === k)), rest = tabs.filter(x => !primK.includes(x[0]));
+  const restBadge = rest.reduce((n, x) => n + (x[2] || 0), 0);
+  const cur = tabs.find(x => x[0] === A.tab);
+  const sub = A.view || A.slip;
+  const body = A.view ? aManage(A.view) : A.slip ? aSlip(A.slip) : A.tab === 'more' ? aMore(rest) : ({ today: aToday, alerts: () => aAlerts(al), trucks: aTrucks, workers: aWorkers, exc: aExc, slips: aSlips, reports: () => aReports() + aReportsField(), field: aField, archive: aArchive, msgs: aMsgs, proj: aProj, set: aSet, audit: aAudit, owner: aOwner }[A.tab])();
   const y = window.scrollY;
+  const moreOn = A.tab === 'more' || !primK.includes(A.tab);
   app().innerHTML = `<div class="adm">
-    <header class="ahead"><div class="brand">${ICON.logo}<div><b>${esc(st().company || 'تحضير')}</b><small>${esc(S.me.name || S.me.email)} · ${ROLE_AR[role()] || ''}</small></div></div>
-      <div class="hr"><button class="ghost sm" id="rf">تحديث</button><button class="ghost sm" id="lo">خروج</button></div></header>
-    <nav class="atabs">${tabs.map(([k, l, n]) => `<button data-t="${k}" class="${A.tab === k && !A.view && !A.slip ? 'on' : ''}">${l}${n ? ` <b class="dot">${n}</b>` : ''}</button>`).join('')}</nav>
-    <main class="abody ${silent ? '' : 'fade'}">${body}</main></div>`;
+    <header class="ahead">${sub ? `<button class="icb" data-back aria-label="رجوع"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M9 5 16 12l-7 7-1.4-1.4L13.2 12 7.6 6.4z"/></svg></button>` : ''}
+      <div class="brand">${sub ? '' : ICON.logo}<div><b>${esc(sub ? (A.view ? cName(A.view) : 'التمشيط') : A.tab === 'more' ? 'المزيد' : cur ? cur[1] : '')}</b><small>${esc(st().company || 'تحضير')} · ${esc(S.me.name || S.me.email)}</small></div></div>
+      <button class="icb" id="rf" aria-label="تحديث"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 4a8 8 0 0 1 7.4 5H17v2h6V5h-2v2.3A10 10 0 1 0 22 12h-2a8 8 0 1 1-8-8"/></svg></button></header>
+    <main class="abody ${silent ? '' : 'fade'}">${body}</main>
+    <nav class="bnav">${prim.map(([k, l, n]) => `<button data-t="${k}" class="${A.tab === k && !sub ? 'on' : ''}">${aic(k)}<span>${l}</span>${n ? `<b class="dot">${n > 99 ? '99+' : n}</b>` : ''}</button>`).join('')}
+      <button data-t="more" class="${moreOn && !sub ? 'on' : ''}">${aic('more')}<span>${moreOn && cur && A.tab !== 'more' ? cur[1] : 'المزيد'}</span>${restBadge ? `<b class="dot">${restBadge}</b>` : ''}</button></nav></div>`;
   if (silent) window.scrollTo(0, y);
-  $('#lo').onclick = logout;
-  $('#rf').onclick = async () => { await aLoad(); aRender(); toast('تم التحديث'); };
+  $('#rf').onclick = async () => { await aLoad(); aRender(true); toast('تم التحديث'); };
+  app().querySelectorAll('[data-back]').forEach(b => b.onclick = () => history.back());
+  const lo = $('#lo'); if (lo) lo.onclick = logout;
   app().querySelectorAll('[data-t]').forEach(b => b.onclick = () => { A.tab = b.dataset.t; A.view = null; A.slip = null; aRender(); window.scrollTo(0, 0); });
   app().querySelectorAll('[data-w]').forEach(b => b.onclick = () => { A.view = b.dataset.w; A.slip = null; A.sec = 'data'; aRender(); window.scrollTo(0, 0); });
   app().querySelectorAll('[data-s]').forEach(b => b.onclick = () => { A.slip = b.dataset.s; A.view = null; aRender(); window.scrollTo(0, 0); });
-  app().querySelectorAll('img[data-zoom]').forEach(b => b.onclick = () => { const s = sheet(`<img class="zoom" src="${b.src}" alt=""><button class="btn" style="width:100%">إغلاق</button>`, 'rtl'); s.q('button').onclick = s.close; });
-  app().querySelectorAll('[data-a]').forEach(b => b.onclick = e => aAct(b.dataset.a, b.dataset, b, e));
-  app().querySelectorAll('form[data-f]').forEach(f => f.onsubmit = e => { e.preventDefault(); aAct(f.dataset.f, f.dataset, f, e); });
-  app().querySelectorAll('[data-ch]').forEach(i => i.onchange = async () => { A[i.dataset.ch] = i.value; if (['ym', 'day', 'wend'].includes(i.dataset.ch)) await aLoad(); aRender(); });
+  app().querySelectorAll('img[data-zoom]').forEach(b => b.onclick = () => { const s = sheet(`<img class="zoom" src="${b.src}" alt=""><button class="btn" style="width:100%" data-cancel>إغلاق</button>`, 'rtl'); s.q('button').onclick = s.close; });
+  const busy = async (b, f) => { if (b.classList.contains('busy')) return; b.classList.add('busy'); try { await f(); } finally { b.classList.remove('busy'); } };
+  app().querySelectorAll('[data-a]').forEach(b => b.onclick = e => busy(b, () => aAct(b.dataset.a, b.dataset, b, e)));
+  app().querySelectorAll('form[data-f]').forEach(f => f.onsubmit = e => { e.preventDefault(); const sb2 = f.querySelector('.btn:not([type=button])') || f; busy(sb2, () => aAct(f.dataset.f, f.dataset, f, e)); });
+  app().querySelectorAll('[data-ch]').forEach(i => i.onchange = async () => { A[i.dataset.ch] = i.value; if (['ym', 'day', 'wend'].includes(i.dataset.ch)) await aLoad(); aRender(true); });
   signMedia(app());
+}
+function aMore(rest) {
+  return `<div class="tiles">${rest.map(([k, l, n]) => `<button data-t="${k}" class="tile">${aic(k)}<span>${l}</span>${n ? `<b class="dot">${n}</b>` : ''}</button>`).join('')}</div>
+    <section class="card me"><div class="sp"><span><b>${esc(S.me.name || '')}</b><small class="mut" dir="ltr"> ${esc(S.me.email || '')}</small><br><span class="tag">${ROLE_AR[role()] || ''}</span></span><button class="ghost red" id="lo">تسجيل خروج</button></div></section>`;
 }
 function monthSel() {
   const o = []; for (let i = 0; i < 12; i++) { const d = new Date(); d.setDate(1); d.setMonth(d.getMonth() - i); o.push(rYM(d)); }
@@ -456,6 +488,7 @@ function aSet() {
   const f = (k, l, type = 'number', step = '0.01') => `<label>${l}<input name="${k}" type="${type}" ${type === 'number' ? `step="${step}"` : ''} value="${type === 'time' ? t5(s[k]) : esc(s[k])}" dir="ltr" ${ro}></label>`;
   return `<h2>الإعدادات</h2><form data-f="settings" class="card frm">
     <label>اسم المؤسسة<input name="company" value="${esc(s.company || '')}" ${ro}></label>
+    <details class="dt"><summary>بيانات ترويسة الخطابات الرسمية</summary><label>السجل التجاري<input name="cr_no" value="${esc(s.cr_no || '')}" dir="ltr" ${ro}></label><label>العنوان<input name="address" value="${esc(s.address || '')}" ${ro}></label><label>اسم المفوض بالتوقيع<input name="signer" value="${esc(s.signer || '')}" ${ro}></label><label>صفته<input name="signer_job" value="${esc(s.signer_job || '')}" placeholder="مثال: المدير العام" ${ro}></label></details>
     ${f('salary', 'الراتب الشهري الافتراضي')}${f('daily_rate', 'اليومية (الراتب ÷ 30)')}${f('friday_pay', 'يومية الجمعة')}${f('ot_rate', 'الأوفر تايم (ريال/ساعة)')}${f('std_hours', 'ساعات الدوام اليومي', 'number', '0.5')}${f('late_grace', 'التأخير المسموح (دقيقة)', 'number', '1')}
     ${f('day_start', 'بداية الشفت النهاري الافتراضي', 'time')}${f('day_end', 'نهاية الشفت النهاري', 'time')}${f('last_in_day', 'آخر وقت لتسجيل البداية (نهاري)', 'time')}
     ${f('break_from', 'الاستراحة من', 'time')}${f('break_to', 'الاستراحة إلى', 'time')}
@@ -513,7 +546,7 @@ async function aAct(act, d, el, ev) {
   const run = async (p, ok) => { const r = await p; if (r.error) { toast(friendly(r.error), true); return false; } if (ok) toast(ok); await aLoad(); aRender(true); return true; };
   const today = rDate();
   switch (act) {
-    case 'back': A.view = null; A.slip = null; return aRender();
+    case 'back': if (history.state && history.state.a && NAV.ak && history.length > 1) return history.back(); A.view = null; A.slip = null; return aRender();
     case 'sec': A.sec = d.v; if (d.v === 'file') delete FILE[A.view]; return aRender();
     case 'filter': A.filter = d.v; return aRender();
     case 'excF': A.excF = d.v; return aRender();
@@ -664,7 +697,7 @@ async function aAct(act, d, el, ev) {
     }
     case 'csvDays': case 'csvDaysExc': {
       const rows = [['التاريخ', 'الرمز', 'العامل', 'الحالة', 'البداية', 'النهاية', 'المعدة', 'العداد بداية', 'العداد نهاية', 'الساعات', 'أوفر تايم', 'العذر', 'قرار العذر']];
-      activeCodes().forEach(c => payOf(c).days.filter(x => x.kind !== 'na' && x.kind !== 'pre' && (act === 'csvDays' || x.e)).forEach(x => rows.push([x.ds, c.code, c.name, { full: 'كامل', short: 'ناقص', none: 'بدون تسجيل', abs: 'غياب', sick: 'مرض', leave: 'إجازة', fri: 'جمعة', live: 'جاري', today: 'اليوم' }[x.kind] || x.kind, x.a?.in_at ? fT(x.a.in_at) : '', x.a?.out_at ? fT(x.a.out_at) : '', x.a?.equipment_id || '', x.a?.meter_in ?? '', x.a?.meter_out ?? '', hNum(x.h), hNum(x.ot), x.e?.text || '', x.e ? x.e.decision : ''])));
+      activeCodes().forEach(c => payOf(c).days.filter(x => x.kind !== 'na' && x.kind !== 'pre' && (act === 'csvDays' || x.e)).forEach(x => rows.push([x.ds, c.code, c.name, { full: 'كامل', short: 'ناقص', none: 'بدون تسجيل', abs: 'غياب', sick: 'مرض', leave: 'إجازة', fri: 'جمعة', live: 'جاري', today: 'اليوم', susp: 'موقوف (جزاء)' }[x.kind] || x.kind, x.a?.in_at ? fT(x.a.in_at) : '', x.a?.out_at ? fT(x.a.out_at) : '', x.a?.equipment_id || '', x.a?.meter_in ?? '', x.a?.meter_out ?? '', hNum(x.h), hNum(x.ot), x.e?.text || '', x.e ? x.e.decision : ''])));
       return csvDownload(`أيام-${A.ym}${act === 'csvDaysExc' ? '-أعذار' : ''}.csv`, rows);
     }
     default: return aActField(act, d, el, ev, run);

@@ -24,6 +24,7 @@ async function logout() {
   ['tz-me', 'tz-wcache'].forEach(x => localStorage.removeItem(x));
   Object.assign(A, { tab: 'today', view: null, slip: null, data: null });
   W.tab = 'home';
+  if (typeof NAV !== 'undefined') { NAV.ak = null; NAV.wk = null; NAV.scroll = {}; }
   Object.assign(S, { session: null, me: null, st: null });
   location.hash = k === 'staff' ? '#admin' : '';
   boot();

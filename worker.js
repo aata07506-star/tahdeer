@@ -310,7 +310,7 @@ function exStatus(e) {
 
 function wMonth(v, sh) {
   const T = t(), lg = S.lang, ym = W.ym || rYM(), s = st();
-  const p = payCalc(S.me, ym, { att: v.att, stops: v.stops, excuses: v.excuses, leaves: v.leaves, shifts: W.shifts, wins: W.wins, advs: [], items: [] });
+  const p = payCalc(S.me, ym, { att: v.att, stops: v.stops, excuses: v.excuses, leaves: v.leaves, shifts: W.shifts, wins: W.wins, advs: [], items: [], warns: W.warns });
   const opts = [0, 1, 2].map(i => { const d = new Date(); d.setDate(1); d.setMonth(d.getMonth() - i); return rYM(d); });
   const rows = p.days.filter(d => d.ds <= rDate()).map(d => {
     const wd = new Date(d.ds + 'T12:00:00Z').toLocaleDateString(lg === 'en' ? 'en-US' : lg === 'ur' ? 'ur' : 'ar-SA-u-nu-latn-ca-gregory', { weekday: 'short' });
@@ -440,6 +440,7 @@ function absentSheet() {
 async function wAct(act, d) {
   const T = t(), me = S.me, sh = shiftOf(me, W.shifts), ds = shiftDay(sh), s = st();
   if (act === 'in') {
+    { const sp = suspOn(W.warns, ds); if (sp) return toast(wt().suspended.replace('{a}', sp.suspend_from).replace('{b}', sp.suspend_to), true); }
     if (!inWindow(sh) && me.late_ok_day !== ds) return toast(T.closed + ' — ' + T.opensAt.replace('{a}', fTT(openAt(sh))).replace('{b}', fTT(sh.last_in)), true);
     const eq = myEq(ds), useEq = eq && !(eq.status === 'broken' && me.temp_day !== ds);
     const loc = getLoc();

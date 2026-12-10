@@ -381,7 +381,7 @@ function payCalc(c, ym, ctx) {
   const start = c.start_date, stop = c.stop_date;
   const mine = arr => (arr || []).filter(x => x.code === undefined || x.code === c.code);
   const att = mine(ctx.att), stops = mine(ctx.stops), excs = mine(ctx.excuses), leaves = mine(ctx.leaves);
-  const days = []; let base = 0, otAmt = 0, ms = 0, otMs = 0, full = 0, short = 0, none = 0, abs = 0, lvDays = 0, unpaid = 0, pend = 0, frWork = 0, late = 0, forgot = 0;
+  const days = []; let susp = 0, base = 0, otAmt = 0, ms = 0, otMs = 0, full = 0, short = 0, none = 0, abs = 0, lvDays = 0, unpaid = 0, pend = 0, frWork = 0, late = 0, forgot = 0;
   for (let i = 1; i <= nd; i++) {
     const ds = `${ym}-${pad(i)}`, a = att.find(x => x.day === ds), e = excs.find(x => x.day === ds), lv = leaveOn(leaves, ds), F = isFri(ds);
     const d = { ds, a, e, lv, fri: F, kind: 'na', icon: '', h: 0, ot: 0, amt: 0, otAmt: 0, note: '' };
@@ -392,6 +392,8 @@ function payCalc(c, ym, ctx) {
       const lateMin = (new Date(a.in_at) - at(ds, sh.start)) / 6e4; if (lateMin > s.late_grace) { late++; d.late = Math.round(lateMin); }
       if (!a.out_at && ds < addDays(today, -1)) { forgot++; d.forgot = true; }
     }
+    const sp = (ctx.warns || []).find(w => (w.status || 'active') === 'active' && w.suspend_from && ds >= w.suspend_from && ds <= w.suspend_to && (w.code === undefined || w.code === c.code));
+    if (sp && !(a && a.in_at)) { d.kind = 'susp'; d.icon = '⛔'; d.amt = 0; susp++; continue; }
     if (lv && !(a && a.in_at)) {
       d.kind = 'leave'; d.icon = '🌴'; lvDays++;
       if (lv.kind === 'unpaid') { unpaid++; d.amt = 0; } else d.amt = daily;
@@ -421,7 +423,7 @@ function payCalc(c, ym, ctx) {
     base += d.amt; otAmt += d.otAmt; ms += m; otMs += d.ot;
   }
   const first = `${ym}-01`, last = `${ym}-${pad(nd)}`, done = last < today;
-  const fullMonth = !!start && start <= first && (!stop || stop >= last) && done && unpaid === 0;
+  const fullMonth = !!start && start <= first && (!stop || stop >= last) && done && unpaid === 0 && susp === 0;
   const settle = fullMonth ? r2(sal - nd * daily) : 0;
   const items = mine(ctx.items).filter(x => x.month === ym);
   const advs = mine(ctx.advs).filter(x => x.month === ym && x.status === 'approved');
@@ -437,7 +439,7 @@ function payCalc(c, ym, ctx) {
   const req = Math.max(0, (spanDays - lvDays) / nd * 26 * +s.std_hours);
   const pct = req ? Math.min(150, hNum(ms) / req * 100) : 0;
   const grade = !req ? '—' : pct >= 95 ? 'ممتاز' : pct >= 85 ? 'جيد جداً' : pct >= 70 ? 'جيد' : pct >= 50 ? 'مقبول' : 'ضعيف';
-  return { days, daily, hourly, fri, otr, base: r2(base), otAmt: r2(otAmt), otH: hNum(otMs), ms, settle, bonus, ded, adv, system, final, done, fullMonth, full, short, none, abs, lvDays, pend, frWork, late, forgot, req, pct: Math.round(pct), grade, present: full + short + frWork, sh };
+  return { days, daily, hourly, fri, otr, base: r2(base), otAmt: r2(otAmt), otH: hNum(otMs), ms, settle, bonus, ded, adv, system, final, done, fullMonth, full, short, none, abs, lvDays, pend, frWork, late, forgot, req, pct: Math.round(pct), grade, present: full + short + frWork, susp, sh };
 }
 
 /* ---------- أيقونات ---------- */
