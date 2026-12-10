@@ -639,9 +639,12 @@ async function aAct(act, d, el, ev) {
     case 'projLoc': { toast('جاري تحديد موقعك…'); const p = await getLoc(); if (!p) return toast('شغّل الموقع واسمح للمتصفح', true); return run(sb.from('projects').update({ lat: p.lat, lng: p.lng }).eq('id', d.id), `تم حفظ الموقع (دقة ${Math.round(p.acc)} م)`); }
     case 'projEdit': {
       const p = D.projects.find(x => x.id === +d.id);
-      const s = sheet(`<h3>تعديل المشروع</h3><form class="frm1" id="pf"><label>الاسم<input name="nm" value="${esc(p.name)}"></label><label>خط العرض<input name="lat" value="${p.lat ?? ''}" dir="ltr"></label><label>خط الطول<input name="lng" value="${p.lng ?? ''}" dir="ltr"></label><label>النطاق (متر)<input name="rad" type="number" value="${p.radius_m}" dir="ltr"></label><label>نشط<select name="act"><option value="true">نعم</option><option value="false" ${p.active ? '' : 'selected'}>لا</option></select></label></form><div class="row2"><button class="ghost" id="px">إلغاء</button><button class="btn" id="ps">حفظ</button></div>`, 'rtl');
+      const s = sheet(`<h3>تعديل المشروع</h3><form class="frm1" id="pf"><label>الاسم<input name="nm" value="${esc(p.name)}"></label><p class="hint">من خرائط قوقل: اضغط مطوّل على مكان المشروع، انسخ الرقمين اللي يطلعون، والصقهم هنا في «خط العرض» (الخانة الثانية تتعبى لحالها).</p><label>خط العرض<input name="lat" value="${p.lat ?? ''}" dir="ltr" placeholder="21.4858, 39.1925"></label><label>خط الطول<input name="lng" value="${p.lng ?? ''}" dir="ltr"></label><label>النطاق (متر)<input name="rad" type="number" value="${p.radius_m}" dir="ltr"></label><label>نشط<select name="act"><option value="true">نعم</option><option value="false" ${p.active ? '' : 'selected'}>لا</option></select></label></form><div class="row2"><button class="ghost" id="px">إلغاء</button><button class="btn" id="ps">حفظ</button></div>`, 'rtl');
       s.q('#px').onclick = s.close;
-      s.q('#ps').onclick = async () => { const f = s.q('#pf').elements; if (await run(sb.from('projects').update({ name: f.nm.value, lat: f.lat.value ? +f.lat.value : null, lng: f.lng.value ? +f.lng.value : null, radius_m: +f.rad.value || 300, active: f.act.value === 'true' }).eq('id', p.id), 'تم')) s.close(); };
+      s.q('#ps').onclick = async () => { const f = s.q('#pf').elements; let la = toLatin(f.lat.value).trim(), lo = toLatin(f.lng.value).trim();
+        const m = la.match(/(-?\d{1,2}\.\d+)\s*[,،\s]\s*(-?\d{1,3}\.\d+)/); if (m) { la = m[1]; lo = m[2]; }
+        if ((la && !isFinite(+la)) || (lo && !isFinite(+lo)) || (!la) !== (!lo) || (la && (Math.abs(+la) > 90 || Math.abs(+lo) > 180))) return toast('الإحداثيات مو صحيحة. انسخها من خرائط قوقل والصقها في خانة خط العرض', true);
+        if (await run(sb.from('projects').update({ name: f.nm.value, lat: la ? +la : null, lng: lo ? +lo : null, radius_m: +f.rad.value || 300, active: f.act.value === 'true' }).eq('id', p.id), 'تم')) s.close(); };
       return;
     }
     case 'shiftEdit': {
