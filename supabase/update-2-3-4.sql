@@ -92,6 +92,16 @@ create unique index if not exists codes_login_uq on public.codes(login);
 alter table public.codes drop constraint if exists codes_status_check;
 alter table public.codes add constraint codes_status_check check (status in ('free','active','locked','cancelled'));
 -- كل معدة: سائق واحد للنهار وسائق واحد لليل فقط
+-- لو فيه أكثر من عامل على نفس المعدة ونفس الفترة: يبقى الأول ويُفك ربط الباقين (تعيدهم من لوحة الإدارة)
+create table if not exists public._unassigned (code text, equipment_id text, shift text, at timestamptz default now());
+insert into public._unassigned(code, equipment_id, shift)
+  select c.code, c.equipment_id, c.shift from public.codes c
+  where c.status = 'active' and c.equipment_id is not null
+    and exists (select 1 from public.codes d where d.status = 'active' and d.equipment_id = c.equipment_id and d.shift is not distinct from c.shift and d.code < c.code);
+update public.codes c set equipment_id = null
+  where c.status = 'active' and c.equipment_id is not null
+    and exists (select 1 from public.codes d where d.status = 'active' and d.equipment_id = c.equipment_id and d.shift is not distinct from c.shift and d.code < c.code);
+alter table public._unassigned enable row level security;
 create unique index if not exists codes_eq_shift_uq on public.codes(equipment_id, shift)
   where status = 'active' and equipment_id is not null;
 
@@ -1034,4 +1044,5 @@ grant select, insert, update, delete on all tables in schema public to authentic
 grant usage, select on all sequences in schema public to authenticated;
 grant execute on all functions in schema public to authenticated;
 
-select 'تم التحديث الرابع بنجاح ✅' as result;
+select 'تم التحديث الرابع بنجاح ✅' as result,
+  coalesce((select 'انفك ربط هؤلاء من المعدة لأن معهم عامل ثاني بنفس الفترة: ' || string_agg(code || ' ← ' || equipment_id, '، ') from public._unassigned), '') as note;
