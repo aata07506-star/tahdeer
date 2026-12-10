@@ -282,3 +282,10 @@ fieldset.pen{border:1.5px dashed #e3c9c9;border-radius:16px;padding:10px 12px;di
 .adm.exec .bnav{grid-template-columns:repeat(4,1fr)}
 .bnav button.on::after{content:'';position:absolute;top:-6px;left:50%;transform:translateX(-50%);width:28px;height:3px;border-radius:3px;background:var(--gold)}
 [hidden]{display:none!important}
+
+/* القلابات: الحالة الحين + التقرير الشهري */
+.tnow{display:block;margin:4px 0;padding:4px 8px;border-radius:8px;font-weight:600;background:#eef1f8}
+.tnow.run{background:#e6f2ea;color:#2f6b45}.tnow.stop{background:#fde8e8;color:#b42318}.tnow.broken{background:#fde8e8;color:#b42318}.tnow.idle{color:#667}
+.tdet summary{cursor:pointer;list-style:none;line-height:1.8}.tdet summary::-webkit-details-marker{display:none}.tdet[open] summary{margin-bottom:8px;border-bottom:1px solid #e5e7ef;padding-bottom:6px}
+.tdet .kpis{grid-template-columns:repeat(3,1fr)}
+@media print{.tdet{break-inside:avoid}.tdet:not([open]) summary{display:block}}
