@@ -1,0 +1,125 @@
+/* =====================================================================
+   v5 — الشكل الحديث (كل التطبيقات: العمال، لوحة المالك، المدير التنفيذي، الحسابات)
+   ===================================================================== */
+:root{--navy:#2E3A6E;--pr:#2E3A6E;--gold:#F2B530;--bgreen:#4F8A63;--pr2:#4F8A63;--ink:#151a30;--mut:#5b6279;--bg:#F3F4F9;--card:#fff;--line:#eceef5;
+  --red:#d23c2e;--green:#2f7a4b;--amber:#c47f00;--r:22px;--sh:0 1px 2px rgba(20,24,40,.04),0 10px 26px -14px rgba(20,24,40,.18);
+  --t-gold:#FDF1D6;--t-green:#E3EFE7;--t-navy:#E4E7F5;--t-red:#FBE3E1;--field:#F7F8FC}
+html,body{font-family:'IBM Plex Sans Arabic',Cairo,system-ui,sans-serif;background:var(--bg);color:var(--ink);-webkit-font-smoothing:antialiased}
+button,input,select,textarea{font-family:inherit}
+[lang=ur] .codein,[lang=ur] [dir=ltr],[lang=ps] .codein,[lang=ps] [dir=ltr]{font-family:'IBM Plex Sans Arabic',Cairo,system-ui,sans-serif}
+h1,h2,h3{letter-spacing:-.01em}
+h3{font-size:17px}
+
+/* ---------- البطاقات ---------- */
+.card,.kpis>div,.wcard,.truck,.tsw,.code,.k3>div,.xkc{border:1px solid var(--line);box-shadow:var(--sh)}
+.card{border-radius:var(--r);padding:16px 16px}
+.kpis>div{border-radius:20px;padding:12px 14px}.kpis small{font-size:12.5px;font-weight:600}.kpis b{color:var(--ink);font-weight:700;letter-spacing:-.02em}
+.wcard{border-radius:20px}
+.hint{background:var(--t-navy);color:#3b4677;border-radius:14px}
+.hint.bad{background:var(--t-red);color:#8f2a20}
+
+/* ---------- الأزرار والحقول ---------- */
+.btn{background:var(--navy);border-radius:16px;font-weight:700;box-shadow:0 10px 20px -12px rgba(46,58,110,.7)}
+.btn.green{background:var(--bgreen);box-shadow:0 10px 20px -12px rgba(79,138,99,.7)}
+.btn.red{background:var(--red)}.btn.amber{background:#E39A12}.btn.dark{background:#151a30}
+.btn.xs,.ghost.xs{border-radius:10px}
+.ghost{background:#fff;border:1.5px solid var(--line);border-radius:14px;color:var(--ink);font-weight:600}
+.ghost:active{background:var(--field)}
+input,select,textarea{background:var(--field);border:1.5px solid transparent;border-radius:14px}
+input:focus,select:focus,textarea:focus{background:#fff;border-color:var(--navy);box-shadow:0 0 0 4px rgba(46,58,110,.12)}
+input[type=checkbox],input[type=radio]{accent-color:var(--navy)}
+.icb{background:#fff;border:1px solid var(--line);border-radius:14px;color:var(--navy)}
+.seg,.lg{background:#e9ebf3;border-radius:14px}
+.seg button.on,.lg button.on{box-shadow:0 2px 8px -2px rgba(20,24,40,.15)}
+.tag{background:#eceef5;color:var(--mut);font-weight:600}
+.tag.red{background:var(--t-red);color:#a3291d}.tag.green{background:var(--t-green);color:#2f6b45}.tag.blue{background:var(--t-navy);color:var(--navy)}
+.tag.amber{background:var(--t-gold);color:#8a5a00}
+.dot{background:var(--red);box-shadow:0 0 0 2px #fff;font-weight:700}
+
+/* ---------- الشريط العلوي ---------- */
+.ahead,.ach{background:rgba(243,244,249,.86);border-bottom:0;backdrop-filter:saturate(1.8) blur(16px);-webkit-backdrop-filter:saturate(1.8) blur(16px)}
+.ahead .brand b,.ach .brand b{font-size:18px;font-weight:700;color:var(--ink)}
+.brand .lg-ic,.brand>svg{border-radius:14px;box-shadow:0 6px 14px -8px rgba(46,58,110,.6)}
+.ach .back{background:#fff;border:1px solid var(--line);color:var(--navy);border-radius:14px;display:grid;place-items:center}
+.ach .back svg{width:22px;height:22px}
+.bstripe{grid-template-rows:4px 3px 4px}
+.adm>.bstripe+.ahead,.acc>.bstripe+.ach{top:11px}
+
+/* ---------- شريط التنقل العائم ---------- */
+.bnav,.tabs{bottom:calc(10px + env(safe-area-inset-bottom));width:calc(100% - 24px);max-width:560px;border-radius:24px;border:1px solid rgba(20,24,40,.05);background:rgba(255,255,255,.96);
+  box-shadow:0 14px 34px -12px rgba(20,24,40,.32);padding:7px;gap:4px;z-index:30}
+.bnav button,.tabs button{border-radius:18px;padding:8px 2px 6px;color:#7a8099;font-weight:600;font-size:11px;gap:2px;min-height:52px;align-content:center}
+.bnav button svg,.tabs button svg{width:23px;height:23px}
+.bnav button.on,.tabs button.on{background:var(--navy);color:#fff;box-shadow:0 8px 16px -8px rgba(46,58,110,.8)}
+.bnav button.on svg,.tabs button.on svg{color:#fff;transform:none}
+.bnav button.on::after{display:none}
+.bnav .dot,.tabs .dot{top:4px;inset-inline-end:calc(50% - 21px)}
+.acc .bnav{max-width:560px}
+.adm{padding-bottom:calc(104px + env(safe-area-inset-bottom))}
+.wk{padding-bottom:calc(104px + env(safe-area-inset-bottom))}
+.acc{padding-bottom:110px}
+
+/* ---------- البلاطات (المزيد) ---------- */
+.tile{border:1px solid var(--line);border-radius:22px;font-weight:600;padding:16px 6px 14px;box-shadow:var(--sh)}
+.tile svg{width:24px;height:24px;padding:12px;border-radius:16px;background:var(--t-navy);color:var(--navy)}
+.tiles .tile:nth-child(4n+1) svg{background:var(--t-gold);color:#a26a00}
+.tiles .tile:nth-child(4n+2) svg{background:var(--t-green);color:#2f6b45}
+.tiles .tile:nth-child(4n+3) svg{background:var(--t-navy);color:var(--navy)}
+.tiles .tile:nth-child(4n+4) svg{background:var(--t-red);color:#b0372b}
+
+/* ---------- تطبيق العمال ---------- */
+.whead{background:var(--navy);background-image:radial-gradient(120% 140% at 0% 0%,rgba(242,181,48,.22),transparent 45%),radial-gradient(90% 120% at 100% 100%,rgba(79,138,99,.28),transparent 55%);
+  border-radius:0 0 30px 30px;padding-bottom:24px;box-shadow:0 16px 30px -20px rgba(46,58,110,.8)}
+.whead h2{font-weight:700}
+.whead .lg{background:rgba(255,255,255,.12)}.whead .lg button.on{background:#fff;color:var(--navy)}
+.ring{background:radial-gradient(circle at 30% 25%,#5d6aa3,#2E3A6E 70%);box-shadow:0 0 0 10px rgba(46,58,110,.08),0 0 0 22px rgba(46,58,110,.05),0 22px 40px -16px rgba(46,58,110,.8)}
+.ring svg{width:44px;height:44px}
+
+/* ---------- لوحة المدير التنفيذي ---------- */
+.xkc{border-top:0;border-radius:20px;position:relative;overflow:hidden}
+.xkc::before{content:'';position:absolute;inset-inline-start:0;top:14px;bottom:14px;width:4px;border-radius:4px;background:var(--line)}
+.xkc.pr{background:var(--navy);background-image:radial-gradient(120% 120% at 0% 0%,rgba(242,181,48,.25),transparent 50%);border-color:transparent}
+.xkc.pr::before{background:var(--gold)}
+.xkc.bad::before{background:var(--red)}
+.xkc b{font-weight:700;letter-spacing:-.02em}
+.xg>div{background:var(--field);border-radius:16px}
+.xbar{border-radius:99px;height:12px}
+
+/* ---------- القلابات ---------- */
+.tnow{border-radius:10px;font-weight:600}
+.tnow.run{background:var(--t-green);color:#2f6b45}.tnow.stop,.tnow.broken{background:var(--t-red);color:#a3291d}.tnow.idle{background:#eceef5}
+
+/* ---------- النوافذ المنبثقة ---------- */
+.sheet{border-radius:30px 30px 0 0}
+.sheet::before{background:#d7dae6}
+
+/* ---------- تطبيق الحسابات ---------- */
+.k3>div{border-radius:20px;padding:13px 14px}
+.k3 b{font-weight:700;letter-spacing:-.01em}
+.k3 .pr{background:var(--navy);background-image:radial-gradient(120% 140% at 0% 0%,rgba(242,181,48,.25),transparent 50%);border-color:transparent;box-shadow:0 16px 30px -18px rgba(46,58,110,.9)}
+.qa button{border:1px solid var(--line);border-radius:20px;font-weight:700;color:var(--ink);padding:14px 6px 12px}
+.qa button i{display:grid;place-items:center;width:44px;height:44px;border-radius:15px;background:var(--t-navy);color:var(--navy);margin-bottom:2px}
+.qa button:nth-child(2) i{background:var(--t-gold);color:#a26a00}.qa button:nth-child(3) i{background:var(--t-green);color:#2f6b45}
+.qa button.main{background:var(--navy);color:#fff;border-color:transparent;box-shadow:0 14px 26px -16px rgba(46,58,110,.9)}
+.qa button.main i{background:rgba(255,255,255,.14);color:#fff}
+.qa button i .ei svg{width:22px;height:22px}
+.rw .ic{width:42px;height:42px;border-radius:14px;background:var(--t-navy);color:var(--navy)}
+.rw .ic .ei svg{width:21px;height:21px}
+.rw .v{font-weight:700}
+.chips button{border:1.5px solid var(--line);font-weight:600}
+.chips button.on{background:var(--navy);border-color:var(--navy)}
+.mpick button{background:#fff;border:1px solid var(--line);color:var(--navy);border-radius:12px}
+.stt{font-weight:700}.stt.ok{background:var(--t-green);color:#2f6b45}.stt.late{background:var(--t-red);color:#a3291d}.stt.part{background:var(--t-gold);color:#8a5a00}.stt.next{background:var(--t-navy);color:var(--navy)}
+.bar2 i{background:var(--bgreen)}
+
+/* ---------- الأيقونات بدل الإيموجي ---------- */
+.ei{display:inline-flex;vertical-align:-.18em;font-style:normal;line-height:1}
+.ei svg{width:1.15em;height:1.15em}
+.ei-alert,.ei-hourglass,.ei-alarm,.ei-star{color:#c47f00}
+.ei-ban,.ei-siren,.ei-health,.ei-pin{color:#d23c2e}
+.ei-checkc,.ei-palm,.ei-fuel{color:#2f7a4b}
+.ei-moon{color:#4b5aa0}
+.btn .ei,.bnav .ei,.tabs .ei,.qa .ei,.rw .ic .ei,.whead .ei,.xkc.pr .ei,.k3 .pr .ei,.tag .ei,.stt .ei,.chips .ei{color:inherit}
+
+@media print{.bnav,.tabs{display:none!important}.whead,.xkc.pr,.k3 .pr{background:#fff!important;color:#000!important}}
+@media(max-width:380px){.bnav button,.tabs button{font-size:10.5px}.bnav,.tabs{width:calc(100% - 16px);padding:6px}}

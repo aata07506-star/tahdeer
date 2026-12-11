@@ -111,13 +111,13 @@ function accSheet(html) {
 
 function shell(title, body, back) {
   const tab = (location.hash.slice(2) || 'home').split('/')[0];
-  const T = [['home', '🏠', 'الرئيسية'], ['exp', '🧾', 'المصاريف'], ['eq', '🚛', 'القلابات'], ['con', '📑', 'الأقساط'], ['more', '☰', 'المزيد']];
+  const T = [['home', 'home', 'الرئيسية'], ['exp', 'receipt', 'المصاريف'], ['eq', 'truck', 'القلابات'], ['con', 'card', 'الأقساط'], ['more', 'grid', 'المزيد']];
   return `<div class="acc ${canW() ? '' : 'ro'}">${brandStripe()}
-    <div class="ach">${back ? `<button class="back" onclick="history.back()">→</button>` : ''}
+    <div class="ach">${back ? `<button class="back" onclick="history.back()" aria-label="رجوع"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 18l6-6-6-6"/></svg></button>` : ''}
       <div class="brand">${back ? '' : brandMark()}<div><b>${esc(title)}</b><small>${esc(S.me.name || S.me.email)} · ${{ owner: 'الرئيس', accountant: 'المحاسب', exec: 'المدير التنفيذي (اطلاع)' }[accRole()]}</small></div></div>
     </div>
     <div class="abd fade">${body}</div>
-    <nav class="bnav">${T.map(([k, i, l]) => `<button class="${tab === k ? 'on' : ''}" onclick="go('${k}')"><span style="font-size:22px">${i}</span><span>${l}</span></button>`).join('')}</nav>
+    <nav class="bnav">${T.map(([k, i, l]) => `<button class="${tab === k ? 'on' : ''}" onclick="go('${k}')">${SVG(i)}<span>${l}</span></button>`).join('')}</nav>
   </div>`;
 }
 function monthPick() {
