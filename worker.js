@@ -229,11 +229,13 @@ function wRender() {
       <div class="hr">${langBar()}<button class="ghost sm" id="lo">${esc(T.logout)}</button></div></header>
     ${!navigator.onLine ? `<div class="bar warn">${esc(T.offl)}</div>` : ''}
     ${QCACHE.length ? `<div class="bar">⏳ ${esc(T.q.replace('{n}', QCACHE.length))}</div>` : ''}
+    ${QCACHE.some(o => o.err) ? `<div class="card" style="margin:12px;background:#FBE3E1;border-color:#f3c4bf;color:#8f2a20"><b>⚠ ${esc(QFAIL[S.lang] || QFAIL.ar)}</b><br><small dir="auto">${esc(QCACHE.find(o => o.err).err)}</small><br><button class="btn red xs" id="qre" style="margin-top:8px">↻ ${esc(QRETRY[S.lang] || QRETRY.ar)}</button></div>` : ''}
     <main class="wbody fade">${body}</main>
     <nav class="tabs ${me.is_tech ? 't5' : 't4'}">${[['home', ICON.home], ...(me.is_tech ? [['jobs', ICON.wrench]] : []), ['month', ICON.cal], ['inbox', ICON.chat], ['docs', ICON.doc]].map(([k, i]) =>
       `<button data-tab="${k}" class="${W.tab === k ? 'on' : ''}">${i}<span>${esc(T.tabs[k])}</span>${k === 'inbox' && unread + unackW() ? `<b class="dot">${unread + unackW()}</b>` : ''}${k === 'jobs' && openJobs().length ? `<b class="dot">${openJobs().length}</b>` : ''}${k === 'docs' && expSoon ? '<b class="dot">!</b>' : ''}</button>`).join('')}</nav>
   </div>`;
   bindLang(wRender); bindHelp(app());
+  app().querySelector('#qre')?.addEventListener('click', async () => { await flush(); wRender(); });
   $('#lo').onclick = logout;
   app().querySelectorAll('[data-tab]').forEach(b => b.onclick = () => { W.tab = b.dataset.tab; wRender(); window.scrollTo(0, 0); });
   app().querySelectorAll('[data-act]').forEach(b => b.onclick = () => wAct(b.dataset.act, b.dataset));
@@ -517,3 +519,12 @@ async function shortExcuse(day, wk) {
   await enqueue({ t: 'excuse', day, kind: 'short', text: r.text, files: { voice: r.voice } });
   toast(T.excDone);
 }
+
+/* تنبيه العامل إذا تسجيله ما وصل (يبقى محفوظ في الجوال وينعاد) */
+const QFAIL = {
+  ar: 'تسجيلك محفوظ في جوالك لكنه ما وصل للإدارة. لا تحذف التطبيق، وكلّم المشرف.',
+  en: 'Your entry is saved on this phone but has NOT reached the office yet. Do not delete the app. Tell your supervisor.',
+  ur: 'آپ کی حاضری فون میں محفوظ ہے مگر دفتر تک نہیں پہنچی۔ ایپ ڈیلیٹ نہ کریں، سپروائزر کو بتائیں۔',
+  ps: 'ستاسو ثبت په تلیفون کې خوندي دی خو دفتر ته نه دی رسیدلی. اپلیکیشن مه ړنګوئ، سرپرست ته ووایاست.'
+};
+const QRETRY = { ar: 'أعد الإرسال', en: 'Send again', ur: 'دوبارہ بھیجیں', ps: 'بیا ولېږئ' };

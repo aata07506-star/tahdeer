@@ -25,7 +25,9 @@ h3{font-size:17px}
 .btn.xs,.ghost.xs{border-radius:10px}
 .ghost{background:#fff;border:1.5px solid var(--line);border-radius:14px;color:var(--ink);font-weight:600}
 .ghost:active{background:var(--field)}
-input,select,textarea{background:var(--field);border:1.5px solid transparent;border-radius:14px}
+input,select,textarea{background:#fff;border:1.5px solid #d5d9e6;border-radius:14px;color:var(--ink)}
+.sheet input,.sheet select,.sheet textarea{background:#fff;border-color:#cdd2e1}
+input::placeholder,textarea::placeholder{color:#a3a8ba}
 input:focus,select:focus,textarea:focus{background:#fff;border-color:var(--navy);box-shadow:0 0 0 4px rgba(46,58,110,.12)}
 input[type=checkbox],input[type=radio]{accent-color:var(--navy)}
 .icb{background:#fff;border:1px solid var(--line);border-radius:14px;color:var(--navy)}

@@ -150,24 +150,40 @@ const IDB = {
   clear() { return this.tx('readwrite', s => s.clear()); }
 };
 let QCACHE = [];
-async function qLoad() { try { QCACHE = (await IDB.all()) || []; QCACHE.sort((a, b) => a.id < b.id ? -1 : 1); } catch (e) { QCACHE = []; } return QCACHE; }
+async function qLoad() { try { const me = S.me?.code; QCACHE = ((await IDB.all()) || []).filter(o => !o.code || !me || o.code === me); QCACHE.sort((a, b) => a.id < b.id ? -1 : 1); } catch (e) { QCACHE = []; } return QCACHE; }
 async function enqueue(op) {
   op.id = Date.now() + '-' + Math.random().toString(36).slice(2, 7);
-  op.ym = op.ym || rYM();
+  op.ym = op.ym || rYM(); op.code = op.code || S.me?.code || null;
   await IDB.put(op); QCACHE.push(op);
   flush();
 }
 let flushing = false, onFlushed = null;
+const Q_KEEP = new Set(['in', 'out', 'stop', 'stopEnd', 'excuse', 'ot']);
+const Q_NAME = { in: 'تسجيل بداية الدوام', out: 'تسجيل نهاية الدوام', stop: 'تسجيل التوقف', stopEnd: 'إنهاء التوقف', excuse: 'العذر', ot: 'الأوفر تايم' };
+const isAuthErr = e => /jwt|token|not authenticated|401/i.test(errMsg(e));
 async function flush() {
   if (flushing || !navigator.onLine || S.kind !== 'worker' || !S.me) return;
   flushing = true; let changed = false, lastErr = null;
   try {
     for (const op of await qLoad()) {
       try { await runOp(op); await IDB.del(op.id); changed = true; }
-      catch (e) { lastErr = e; if (isNetErr(e)) break; if (op.tries > 3) { await IDB.del(op.id); toast(errMsg(e), true); } else { op.tries = (op.tries || 0) + 1; await IDB.put(op); } break; }
+      catch (e) {
+        lastErr = e; if (isNetErr(e)) break;
+        if (isAuthErr(e)) { try { await sb.auth.refreshSession(); } catch (_) { } break; }
+        op.tries = (op.tries || 0) + 1; op.err = errMsg(e); op.errAt = new Date().toISOString();
+        if (op.tries === 1) toast(errMsg(e), true);
+        // الدوام والتوقفات والأعذار ما تنحذف أبداً من الجوال: تبقى وتنعاد لين توصل، وتُبلّغ الإدارة
+        if (!Q_KEEP.has(op.t) && op.tries > 3) { await IDB.del(op.id); }
+        else {
+          if (Q_KEEP.has(op.t) && op.tries >= 2 && !op.reported) {
+            try { const r = await sb.from('messages').insert({ code: S.me.code, body: `⚠ ${Q_NAME[op.t] || op.t} ما وصل للنظام (${op.day || ''} ${new Date(op.at || Date.now()).toLocaleTimeString('en-GB', { timeZone: TZ, hour: '2-digit', minute: '2-digit' })}): ${op.err}` }); if (!r.error) op.reported = 1; } catch (_) { }
+          }
+          await IDB.put(op);
+        }
+        break;
+      }
     }
   } finally { flushing = false; await qLoad(); }
-  if (lastErr && !isNetErr(lastErr)) toast(errMsg(lastErr), true);
   if (changed && onFlushed) onFlushed();
 }
 async function up(path, dataUrl) {

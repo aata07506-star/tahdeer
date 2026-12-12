@@ -13,8 +13,8 @@ window.addEventListener('hashchange', () => { if (!S.session) boot(); });
 async function logout() {
   if (S.kind === 'worker') {
     await qLoad();
-    if (QCACHE.length && !await confirmSheet(t().unsentWarn || 'فيه بيانات ما انرسلت. إذا خرجت راح تنحذف. متأكد؟')) return;
-    try { await IDB.clear(); } catch (e) { }
+    // البيانات اللي ما انرسلت تبقى محفوظة في الجوال باسم العامل، وتنرسل لما يرجع يدخل بنفس الكود
+    if (QCACHE.length && !await confirmSheet('فيه بيانات ما انرسلت. بتبقى محفوظة في الجوال وتنرسل لما ترجع تدخل بنفس الكود. تخرج؟')) return;
     QCACHE = [];
   }
   clearInterval(A.timer); clearInterval(W.tick); onFlushed = null;

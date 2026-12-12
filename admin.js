@@ -219,6 +219,7 @@ function alerts() {
     const sh = shiftOf(c, D.shifts), sday = sh.kind === 'night' && rHour() < 12 ? addDays(ds, -1) : ds, a = attOf(c.code, sday);
     const lv = leaveOn(D.leaves.filter(l => l.code === c.code), sday);
     if (!lv && !a && !isFri(sday) && Date.now() > +at(sday, sh.start) + s.late_grace * 6e4 && !D.excuses.some(e => e.code === c.code && e.day === sday)) out.push(['late', `${c.name} لم يسجل بداية الدوام (متأخر أكثر من ${s.late_grace} دقيقة)`, c.code]);
+    D.att.filter(x => x.code === c.code && x.day >= addDays(rDate(), -2) && /خارج وقت التسجيل/.test(x.note || '')).forEach(x => out.push(['late', `${c.name}: ${x.note} (${x.day})`, c.code]));
     D.att.filter(x => x.code === c.code && x.in_at && !x.out_at && Date.now() > +shiftEnd(x.day, shiftOf(c, D.shifts)) + 2 * H).forEach(x => out.push(['forgot', `${c.name}: دوام منسي يوم ${x.day} (لم يسجل النهاية)`, c.code]));
     const p = D.projects.find(p => p.id === a?.project_id);
     if (a && a.in_dist != null && p && a.in_dist > (p.radius_m || 300)) out.push(['far', `${c.name} سجل خارج نطاق المشروع (${a.in_dist} م)`, c.code]);
@@ -243,7 +244,7 @@ function aAlerts(al) {
   const ic = { job: '🔧', acc: '🚨', viol: '🚦', oil: '🛢', late: '⏰', forgot: '⏳', far: '📍', doc: '📄', exc: '📝', med: '🩺', ot: '🌙', meter: '🔢', brk: '🔧', leave: '🌴', adv: '💵', msg: '💬' };
   const ttl = { job: 'طلبات البنشري', acc: 'حوادث', viol: 'مخالفات', oil: 'صيانة', late: 'التأخير', forgot: 'دوام منسي', far: 'خارج النطاق', doc: 'وثائق', exc: 'أعذار', med: 'تقارير طبية', ot: 'أوفر تايم', meter: 'العداد', brk: 'أعطال', leave: 'إجازات', adv: 'سلف', msg: 'رسائل' };
   const g = {}; al.forEach(x => (g[x[0]] = g[x[0]] || []).push(x));
-  return `<h2>التنبيهات</h2>${Object.keys(g).map(k => `<section class="card"><h3>${ic[k]} ${ttl[k]} (${g[k].length})</h3>${g[k].map(([, m, c]) => `<div class="li"><span>${esc(m)}</span>${c ? `<button class="ghost xs" data-w="${c}">فتح</button>` : ''}</div>`).join('')}</section>`).join('') || '<p class="mut">لا توجد تنبيهات 👍</p>'}`;
+  return `<h2>التنبيهات</h2>${isStaffW() ? orphBox() : ''}${Object.keys(g).map(k => `<section class="card"><h3>${ic[k]} ${ttl[k]} (${g[k].length})</h3>${g[k].map(([, m, c]) => `<div class="li"><span>${esc(m)}</span>${c ? `<button class="ghost xs" data-w="${c}">فتح</button>` : ''}</div>`).join('')}</section>`).join('') || '<p class="mut">لا توجد تنبيهات 👍</p>'}`;
 }
 
 /* ---------- المعدات (شاغر / ممتلئ) ---------- */
@@ -769,4 +770,66 @@ function printSlip(code) {
   <table><tr><th>التاريخ</th><th>اليوم</th><th>الدوام</th><th>المعدة</th><th>الساعات</th><th>أوفر تايم</th><th>المستحق</th><th>العذر</th></tr>${p.days.filter(x => x.kind !== 'na' && x.kind !== 'pre').map(x => `<tr><td>${x.icon} ${x.ds}</td><td>${new Date(x.ds + 'T12:00:00Z').toLocaleDateString('ar-SA-u-ca-gregory', { weekday: 'long' })}</td><td>${x.a?.in_at ? fT(x.a.in_at) + ' – ' + (x.a.out_at ? fT(x.a.out_at) : '') : x.lv ? 'إجازة' : ''}</td><td>${esc(x.a?.equipment_id || '')}</td><td>${x.h ? hNum(x.h) : ''}</td><td>${x.ot ? hNum(x.ot) : ''}</td><td>${x.kind === 'today' ? '' : money(x.amt + x.otAmt)}</td><td>${esc(x.e?.text || '')}${x.e ? ' (' + ({ pending: 'قيد المراجعة', full: 'يوم كامل', p75: '75%', half: 'نصف يوم', custom: money(x.e.amount), reject: 'مرفوض' }[x.e.decision]) + ')' : ''}</td></tr>`).join('')}</table>
   <p style="margin-top:36px">توقيع العامل: ____________ &nbsp;&nbsp; المحاسب: ____________ &nbsp;&nbsp; الإدارة: ____________</p><script>print()<\/script></body></html>`);
   w.document.close();
+}
+
+/* ---------- استرجاع تسجيلات ما وصلت: صورة السيلفي وصلت للتخزين لكن سجل الحضور ما انحفظ ---------- */
+const isStaffW = () => ['owner', 'supervisor'].includes(role()) || isMgr();
+function orphBox() {
+  const o = A.orph;
+  let h = `<section class="card"><h3>📷 تسجيلات ما وصلت</h3><p class="mut sm">لو عامل سجّل حضوره وما ظهر هنا، اضغط «افحص». يدوّر على صور السيلفي اللي وصلت بدون سجل حضور، وتقدر تعتمدها بوقتها الصحيح.</p>
+    <button class="btn xs" onclick="orphScan()" ${o === 'busy' ? 'disabled' : ''}>${o === 'busy' ? 'جاري الفحص…' : 'افحص آخر ٣ أيام'}</button>`;
+  if (Array.isArray(o)) {
+    h += o.length ? o.map((x, i) => `<div class="li"><span>${thumb(x.path, 'th sm')} <b>${esc(cName(x.code))}</b> · ${x.day} · الساعة <b dir="ltr">${fT(x.at)}</b> · ${x.kind === 'in' ? 'بداية دوام' : x.kind === 'out' ? 'نهاية دوام' : 'مكررة'}</span>
+      ${x.kind !== 'dup' ? `<button class="btn green xs" onclick="orphFix(${i})">${x.kind === 'in' ? 'اعتمده حضور' : 'اعتمده انصراف'}</button>` : '<small class="mut">موجود مسبقاً</small>'}</div>`).join('')
+      + (o.some(x => x.kind !== 'dup') ? `<button class="btn xs" style="margin-top:8px" onclick="orphFixAll()">اعتماد الكل</button>` : '')
+      : '<p class="tag green" style="margin-top:8px">ما فيه صور بدون تسجيل ✅</p>';
+  }
+  return h + '</section>';
+}
+async function orphScan() {
+  A.orph = 'busy'; aRender(true);
+  try {
+    const today = rDate(), from = addDays(today, -3), out = [];
+    const { data: att, error } = await sb.from('attendance').select('*').gte('day', addDays(from, -1)); if (error) throw error;
+    const used = new Set(); (att || []).forEach(a => { if (a.in_photo) used.add(a.in_photo); if (a.out_photo) used.add(a.out_photo); });
+    const yms = [...new Set([rYM(), from.slice(0, 7)])];
+    const codes = D_().codes.filter(c => c.status !== 'free');
+    for (const c of codes) for (const ym of yms) {
+      const dir = `${c.code}/${ym}`, { data: fl } = await sb.storage.from('media').list(dir, { limit: 1000 });
+      for (const f of fl || []) {
+        if (!/-photo\.(jpg|jpeg|png)$/i.test(f.name)) continue;
+        const path = `${dir}/${f.name}`, ts = +f.name.split('-')[0]; if (used.has(path) || !ts) continue; used.add(path);
+        const at = new Date(ts), sh = shiftOf(c, D_().shifts); let day = rDate(at);
+        if (sh.kind === 'night' && +new Intl.DateTimeFormat('en-GB', { timeZone: TZ, hour: '2-digit', hour12: false }).format(at) < 12) day = addDays(day, -1);
+        if (day < from) continue;
+        out.push({ code: c.code, path, at: at.toISOString(), day });
+      }
+    }
+    out.sort((a, b) => a.at < b.at ? -1 : 1);
+    const rows = (att || []).map(a => ({ ...a }));
+    for (const x of out) {
+      const a = rows.find(r => r.code === x.code && r.day === x.day);
+      if (!a) { x.kind = 'in'; rows.push({ code: x.code, day: x.day, in_at: x.at, out_at: null }); }
+      else if (!a.out_at && x.at > a.in_at) { x.kind = 'out'; a.out_at = x.at; }
+      else x.kind = 'dup';
+    }
+    A.orph = out;
+  } catch (e) { A.orph = null; toast(friendly(e), true); }
+  aRender(true);
+}
+async function orphFix(i, quiet) {
+  const x = A.orph[i]; if (!x || x.done || x.kind === 'dup') return true;
+  const c = D_().codes.find(z => z.code === x.code) || {}, sh = shiftOf(c, D_().shifts);
+  const r = x.kind === 'in'
+    ? await sb.from('attendance').insert({ code: x.code, day: x.day, in_at: x.at, in_photo: x.path, status: 'present', shift: sh.kind, shift_id: c.shift_id || null, project_id: c.project_id || null, equipment_id: c.equipment_id || null, note: 'استُرجع من صورة التسجيل' })
+    : await sb.from('attendance').update({ out_at: x.at, out_photo: x.path }).eq('code', x.code).eq('day', x.day).is('out_at', null);
+  if (r.error) { toast(friendly(r.error), true); return false; }
+  x.done = 1; x.kind = 'dup';
+  if (!quiet) { toast('تم الاعتماد ✅'); await aLoad(); aRender(true); }
+  return true;
+}
+async function orphFixAll() {
+  if (!confirm('اعتماد كل التسجيلات بوقت صورها؟')) return;
+  let n = 0; for (let i = 0; i < A.orph.length; i++) { if (A.orph[i].kind !== 'dup') { if (!await orphFix(i, true)) break; n++; } }
+  toast(`تم اعتماد ${n} تسجيل ✅`); await aLoad(); aRender(true);
 }
