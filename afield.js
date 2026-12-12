@@ -157,8 +157,23 @@ async function loadFile(code) {
 function aArchive() {
   const a = A.arc || { from: rDate(), to: rDate(), c: '', e: '' };
   return `<h2>الأرشيف</h2><p class="mut sm">اختر يوم أو فترة، ويطلع لك كل شيء انسجل فيها: الدوام، التوقفات، الأعذار، البنشري، الديزل، المخالفات، الحوادث، العهد، الإنذارات، الرسائل، والتعديلات.</p>
+    <div class="card"><b>أرشيف شهر كامل</b><div class="chips" style="margin-top:8px">${arcMonths().map(m => `<button type="button" class="${a.from === m.f && a.to === m.t ? 'on' : ''}" onclick="arcMonth('${m.f}','${m.t}')">${m.l}</button>`).join('')}</div></div>
     <form data-f="arcGo" class="card send wrap"><label>من<input type="date" name="f" value="${a.from}"></label><label>إلى<input type="date" name="t" value="${a.to}"></label><label>العامل${wSel('c', a.c)}</label><label>المعدة${eSel('e', a.e)}</label><button class="btn">عرض</button><button type="button" class="ghost" onclick="print()">🖨 طباعة</button></form>
     ${A.arcRes ? arcView(A.arcRes) : ''}`;
+}
+const AR_M = ['يناير', 'فبراير', 'مارس', 'أبريل', 'مايو', 'يونيو', 'يوليو', 'أغسطس', 'سبتمبر', 'أكتوبر', 'نوفمبر', 'ديسمبر'];
+function arcMonths() {
+  const t = rDate(), out = []; let y = +t.slice(0, 4), m = +t.slice(5, 7);
+  for (let i = 0; i < 6; i++) {
+    const ym = `${y}-${pad(m)}`, f = ym + '-01', last = addDays(`${m === 12 ? y + 1 : y}-${pad(m === 12 ? 1 : m + 1)}-01`, -1);
+    out.push({ f, t: last < t ? last : t, l: `${AR_M[m - 1]} ${y}` });
+    if (--m === 0) { m = 12; y--; }
+  }
+  return out;
+}
+async function arcMonth(f, t) {
+  const a = A.arc || { c: '', e: '' }; A.arc = { from: f, to: t, c: a.c || '', e: a.e || '' };
+  toast('جاري تحميل أرشيف الشهر…'); A.arcRes = await arcLoad(A.arc); aRender(true);
 }
 async function arcLoad(a) {
   const f = a.from, tEx = addDays(a.to, 1), fi = at(f, '00:00').toISOString(), ti = at(tEx, '00:00').toISOString();

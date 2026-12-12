@@ -121,6 +121,8 @@ const AIC = {
   owner: '<path d="M12 2 4 5v6c0 5 3.4 9.4 8 11 4.6-1.6 8-6 8-11V5zm-1 14-4-4 1.4-1.4 2.6 2.6 5.6-5.6L18 9z"/>',
   more: '<path d="M4 4h7v7H4zm9 0h7v7h-7zM4 13h7v7H4zm9 0h7v7h-7z"/>'
 };
+// عمال المشروع (غير الفاضية) على نفس نوع الشفت وليسوا عليه
+const shiftTargets = (pid, kind, sid) => D_().codes.filter(c => c.status !== 'free' && c.project_id === pid && (c.shift || 'day') === kind && c.shift_id !== sid);
 const aic = k => `<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">${AIC[k] || AIC.more}</svg>`;
 function aRender(silent) {
   document.documentElement.dir = 'rtl'; document.documentElement.lang = 'ar';
@@ -654,10 +656,20 @@ async function aAct(act, d, el, ev) {
         <label>البداية<input type="time" name="s" value="${t5(x.start_t)}"></label><label>النهاية<input type="time" name="e" value="${t5(x.end_t)}"></label>
         <label>آخر وقت لتسجيل البداية<input type="time" name="li" value="${t5(x.last_in)}"></label><label>نشط<select name="act"><option value="true">نعم</option><option value="false" ${x.active ? '' : 'selected'}>لا</option></select></label>
         <label>الاستراحة من<input type="time" name="bf" value="${t5(x.break_from)}"></label><label>الاستراحة إلى<input type="time" name="bt" value="${t5(x.break_to)}"></label></form>
-        <p class="hint">الاستراحة تُخصم تلقائياً من ساعات العامل (ساعة أو ساعتين حسب المشروع). التسجيل يفتح قبل البداية بساعتين.</p><div class="row2"><button class="ghost" id="sx">إلغاء</button><button class="btn" id="ss">حفظ</button></div>`, 'rtl');
+        <p class="hint">الاستراحة تُخصم تلقائياً من ساعات العامل (ساعة أو ساعتين حسب المشروع). التسجيل يفتح قبل البداية بساعتين.</p>
+        <label class="card sm" style="display:flex;gap:10px;align-items:flex-start;cursor:pointer;background:#F7F8FC;box-shadow:none"><input type="checkbox" id="sAll" style="width:22px;height:22px;min-height:0;flex:none;margin-top:3px"><span><b>طبّق هذا الشفت على كل عمال المشروع</b><br><small class="mut">ينتقل له كل عمال «${esc(pName(x.project_id))}» اللي على نفس النوع (النهاري للنهاري والليلي لليلي)${(() => { const n = shiftTargets(x.project_id, x.kind, x.id).length; return n ? ` — ${n} عامل الحين على شفت ثاني` : ''; })()}. وتقدر تعدّل أي عامل لحاله من ملفه ← التعيين.</small></span></label>
+        <div class="row2"><button class="ghost" id="sx">إلغاء</button><button class="btn" id="ss">حفظ</button></div>`, 'rtl');
       s.q('#sx').onclick = s.close;
       s.q('#ss').onclick = async () => { const f = s.q('#sf').elements, o = { project_id: x.project_id, name: f.nm.value, kind: f.kind.value, start_t: f.s.value, end_t: f.e.value, last_in: f.li.value, break_from: f.bf.value || null, break_to: f.bt.value || null, active: f.act.value === 'true' };
-        if (await run(d.id ? sb.from('shifts').update(o).eq('id', x.id) : sb.from('shifts').insert(o), 'تم حفظ الشفت')) s.close(); };
+        const all = s.q('#sAll').checked;
+        if (!await run(d.id ? sb.from('shifts').update(o).eq('id', x.id) : sb.from('shifts').insert(o), 'تم حفظ الشفت')) return;
+        s.close(); if (!all) return;
+        const sh = d.id ? D_().shifts.find(z => z.id === x.id) : D_().shifts.filter(z => z.project_id === o.project_id && z.name === o.name && z.kind === o.kind).sort((a, b) => b.id - a.id)[0];
+        if (!sh) return toast('ما لقيت الشفت بعد الحفظ، حدّث الصفحة وجرب', true);
+        if (!sh.active) return toast('الشفت غير نشط، ما تم تطبيقه على العمال', true);
+        const ws = shiftTargets(sh.project_id, sh.kind, sh.id);
+        if (!ws.length) return toast('كل عمال المشروع على هذا الشفت أصلاً');
+        await run(sb.from('codes').update({ shift_id: sh.id, shift: sh.kind }).in('code', ws.map(c => c.code)), `تم تطبيق الشفت على ${ws.length} عامل ✅`); };
       return;
     }
     case 'winAdd': return run(sb.from('ot_windows').insert({ project_id: +d.p, from_day: el.f.value, to_day: el.t.value, until_t: el.u.value || null, note: el.n.value || null }), 'أُضيف الأوفر تايم المعتمد');
