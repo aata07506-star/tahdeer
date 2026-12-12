@@ -359,7 +359,9 @@ function mediaTag(p, cls = 'th') {
    ===================================================================== */
 // شفت العامل: من شفت المشروع أو الافتراضي
 function shiftOf(c, shifts) {
-  const s = st(), sh = (shifts || []).find(x => x.id === c.shift_id);
+  // الشفت المحدد للعامل، وإذا ما له شفت: شفت مشروعه (نفس النوع) — وإلا الافتراضي من الإعدادات
+  const s = st(), kd = c.shift === 'night' ? 'night' : 'day', L = shifts || [];
+  const sh = L.find(x => x.id === c.shift_id) || (c.project_id ? L.filter(x => x.project_id === c.project_id && x.active && x.kind === kd).sort((a, b) => a.id - b.id)[0] : null);
   if (sh) return { kind: sh.kind, name: sh.name, start: t5(sh.start_t), end: t5(sh.end_t), last_in: t5(sh.last_in), bf: t5(sh.break_from), bt: t5(sh.break_to) };
   const n = c.shift === 'night';
   return { kind: n ? 'night' : 'day', name: n ? 'ليلي' : 'نهاري', start: t5(n ? s.night_start : s.day_start), end: t5(n ? s.night_end : s.day_end), last_in: t5(n ? s.last_in_night : s.last_in_day), bf: n ? '' : t5(s.break_from), bt: n ? '' : t5(s.break_to) };

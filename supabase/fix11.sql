@@ -2,6 +2,7 @@
 -- التحديث الحادي عشر: لا يضيع تسجيل حضور العامل
 -- قبل: إذا وصل تسجيل العامل خارج وقت التسجيل (مثلاً الجوال كان بدون نت، أو الشفت تغيّر)
 --       كان يُرفض ويضيع. الحين يُقبل ويظهر للإدارة في التنبيهات «سجّل خارج وقت التسجيل».
+-- وكذلك: العامل اللي ما له شفت محدد ياخذ دوام مشروعه تلقائياً (بدل الدوام الافتراضي).
 -- آمن للتشغيل أكثر من مرة. لا يغيّر أي بيانات.
 -- =====================================================================
 create or replace function public.att_guard() returns trigger
@@ -77,6 +78,27 @@ begin
   end if;
   return new;
 end $$;
+
+-- شفت العامل: المحدد له، وإذا ما له شفت ياخذ شفت مشروعه (نفس النوع)، وإلا الافتراضي
+create or replace function public.shift_of(p_code text)
+returns table(kind text, start_t time, end_t time, last_in time, break_from time, break_to time)
+language sql stable security definer set search_path = public as $$
+  select coalesce(sh.kind, c.shift),
+         coalesce(sh.start_t, case when c.shift = 'night' then st.night_start else st.day_start end),
+         coalesce(sh.end_t,   case when c.shift = 'night' then st.night_end   else st.day_end   end),
+         coalesce(sh.last_in, case when c.shift = 'night' then st.last_in_night else st.last_in_day end),
+         case when sh.id is not null then sh.break_from when c.shift = 'night' then null else st.break_from end,
+         case when sh.id is not null then sh.break_to   when c.shift = 'night' then null else st.break_to   end
+  from codes c cross join settings st
+  left join lateral (
+    select x.* from shifts x
+    where x.id = c.shift_id
+       or (c.shift_id is null and x.project_id = c.project_id and x.active and x.kind = coalesce(c.shift, 'day'))
+    order by (x.id = c.shift_id) desc, x.id
+    limit 1
+  ) sh on true
+  where c.code = p_code and st.id = 1
+$$;
 
 drop trigger if exists att_guard on public.attendance;
 create trigger att_guard before insert or update on public.attendance
